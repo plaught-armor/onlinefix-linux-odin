@@ -83,7 +83,7 @@ objs=build/aobj
 rm -rf "$objs"
 mkdir -p "$objs"
 version=$(git describe --tags --always --dirty 2>/dev/null || echo 0.1.0)
-odin build src -build-mode:obj -out:"$objs/ofl.o" -define:OFL_VERSION="$version" -o:speed -vet -strict-style -warnings-as-errors
+odin build src -build-mode:obj -out:"$objs/ofl.o" -define:OFL_VERSION="$version" -o:size -vet -strict-style -warnings-as-errors
 "$zcc" -O2 -c packaging/glibc_compat.c -o "$objs/glibc_compat.o"
 stb=$(odin root)/vendor/stb/lib
 "$zcc" "$objs"/*.o -o build/ofl-portable -L"$sdl_out" -lSDL3 \
@@ -127,6 +127,9 @@ EOF
 chmod +x "$app/AppRun"
 
 out=build/OnlineFix_Launcher-x86_64.AppImage
-ARCH=x86_64 "$tool" --appimage-extract-and-run -n "$app" "$out"
+# The strongest zstd level, over 1 MiB blocks, for the smallest file.
+ARCH=x86_64 "$tool" --appimage-extract-and-run -n --comp=zstd \
+	--mksquashfs-opt=-Xcompression-level --mksquashfs-opt=22 \
+	--mksquashfs-opt=-b --mksquashfs-opt=1048576 "$app" "$out"
 rm -rf "$app" build/ofl-portable
 echo "built $out"
