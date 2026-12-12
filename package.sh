@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Builds build/OnlineFix_Launcher-x86_64.AppImage: one file to run, like the
+# original's release, on any x86_64 distro with glibc 2.31 or newer.
+#
+# ofl and the SDL3 it bundles are linked by `zig cc` against glibc 2.31,
+# so the AppImage does not need the newer glibc of the machine it was
+# built on. SDL3 is built from source once and kept in build/sdl3; its
+# video and audio backends (Wayland, X11, PipeWire, ...) are loaded from
+# the user's system at run time, as SDL always does.
+#
+# Needs: odin, zig, cmake, ninja, curl, and the development headers SDL's
+# backends are built against (wayland, libX11, libxkbcommon, ...).
+# appimagetool is taken from PATH or build/tools, and downloaded there
+# when neither has it.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+SDL_VERSION=3.4.22
+GLIBC=2.31
+TOOL_URL=https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+SDL_URL=https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz
+
+for need in odin zig cmake ninja curl objdump strip; do
+	command -v "$need" >/dev/null || {
+		echo "package.sh: $need not found" >&2
+		exit 1
+	}
+done
+
+mkdir -p build/tools build/sdl3
+tool=build/tools/appimagetool
+if ! [ -x "$tool" ]; then
+	if command -v appimagetool >/dev/null; then
+		tool=$(command -v appimagetool)
+	else
+		echo "downloading appimagetool from $TOOL_URL"
+		curl -fL -o "$tool.part" "$TOOL_URL"
+		chmod +x "$tool.part"
+		mv "$tool.part" "$tool"
+	fi
+fi
+
+# zig cc for the old glibc. CMake passes the linker a dependency file
+# option zig refuses; the wrapper drops it.
+zcc=$PWD/build/sdl3/zcc
+cat > "$zcc" <<EOF
+#!/bin/sh
+skip=
+for a in "\$@"; do
+	shift
+	if [ -n "\$skip" ]; then skip=; continue; fi
+	case "\$a" in
+	-Xlinker) case "\$1" in --dependency-file=*) skip=1; continue ;; esac ;;
+	esac
+	set -- "\$@" "\$a"
+done
+exec zig cc -target x86_64-linux-gnu.$GLIBC "\$@"
+EOF
+chmod +x "$zcc"
+
+sdl_src=build/sdl3/SDL3-$SDL_VERSION
+sdl_out=build/sdl3/b-$SDL_VERSION
+if ! [ -f "$sdl_out/libSDL3.so.0" ]; then
+	if ! [ -d "$sdl_src" ]; then
+		echo "downloading SDL $SDL_VERSION from $SDL_URL"
+		curl -fL -o "$sdl_src.tar.gz.part" "$SDL_URL"
+		mv "$sdl_src.tar.gz.part" "$sdl_src.tar.gz"
+		tar xzf "$sdl_src.tar.gz" -C build/sdl3
+	fi
+	# The system's headers come after zig's glibc ones, for the backends'.
+	CC=$zcc CFLAGS="-idirafter /usr/include" cmake -S "$sdl_src" -B "$sdl_out" -G Ninja \
+		-DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON -DSDL_STATIC=OFF \
+		-DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=OFF >/dev/null
+	ninja -C "$sdl_out"
+fi
+
+objs=build/aobj
+rm -rf "$objs"
+mkdir -p "$objs"
+odin build src -build-mode:obj -out:"$objs/ofl.o" -o:speed -vet -strict-style -warnings-as-errors
+"$zcc" -O2 -c packaging/glibc_compat.c -o "$objs/glibc_compat.o"
+stb=$(odin root)/vendor/stb/lib
+"$zcc" "$objs"/*.o -o build/ofl-portable -L"$sdl_out" -lSDL3 \
+	"$stb/stb_image.a" "$stb/stb_image_resize.a" "$stb/stb_image_write.a" "$stb/stb_truetype.a" \
+	-lm -lc -pie -Wl,-z,now -Wl,-z,relro -s
+rm -rf "$objs"
+
+# Refuse a build that still needs a newer glibc than the one aimed at.
+newest() {
+	objdump -T "$1" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1
+}
+for f in build/ofl-portable "$sdl_out/libSDL3.so.0"; do
+	v=$(newest "$f")
+	if [ "$(printf '%s\n%s\n' "$v" "$GLIBC" | sort -V | tail -1)" != "$GLIBC" ]; then
+		echo "package.sh: $f needs glibc $v, newer than $GLIBC" >&2
+		exit 1
+	fi
+done
+
+app=build/AppDir
+rm -rf "$app"
+mkdir -p "$app/usr/bin" "$app/usr/lib"
+cp build/ofl-portable "$app/usr/bin/ofl"
+cp -L "$sdl_out/libSDL3.so.0" "$app/usr/lib/libSDL3.so.0"
+strip "$app/usr/lib/libSDL3.so.0"
+cp assets/img/game.png "$app/ofl.png"
+cat > "$app/ofl.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=OnlineFix Launcher
+Exec=ofl
+Icon=ofl
+Categories=Game;
+EOF
+cat > "$app/AppRun" <<'EOF'
+#!/bin/sh
+here=$(dirname "$(readlink -f "$0")")
+export LD_LIBRARY_PATH="$here/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$here/usr/bin/ofl" "$@"
+EOF
+chmod +x "$app/AppRun"
+
+out=build/OnlineFix_Launcher-x86_64.AppImage
+ARCH=x86_64 "$tool" --appimage-extract-and-run -n "$app" "$out"
+rm -rf "$app" build/ofl-portable
+echo "built $out"

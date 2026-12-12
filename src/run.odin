@@ -1,0 +1,209 @@
+package ofl
+
+import "core:fmt"
+import "core:os"
+import "core:strconv"
+import "core:strings"
+import "core:time"
+
+// Starting, watching and stopping a game, and Steam, which the fixes
+// talk to. One game runs at a time, as in the original launcher.
+
+STEAM_WAIT_MOST :: 7 * time.Minute // the original launcher waits as long
+STEAM_POLL :: 500 * time.Millisecond // how often the sign-in is looked for
+PROC_ENTRIES_MOST :: 65536
+
+Running :: struct {
+	section: int, // the game's section in Games.ini
+	process: os.Process,
+	started: time.Time,
+	prefix:  string, // for wineserver -k
+	wine_dir: string, // the Proton build's files/bin
+	log:     string, // a debug run's log file; empty for a plain run
+	settle:  Maybe(os.Process), // wineserver -w, once the game has ended
+	ended:   bool, // the game's process has ended and its time is counted
+}
+
+// Why a game cannot start, for the window's status line.
+Start_Error :: enum {
+	None,
+	No_Executable,
+	No_Proton,
+	Spawn_Failed,
+	No_Log,
+}
+
+START_ERROR_TEXT := [Start_Error]string {
+	.None          = "",
+	.No_Executable = "The game's executable is missing. Pick it again in the game's settings.",
+	.No_Proton     = "The game's Proton build is not in the Proton folder.",
+	.Spawn_Failed  = "The game's process could not be started.",
+	.No_Log        = "The debug log file cannot be written.",
+}
+
+// True when a process named steam runs: what `pidof steam` tells.
+steam_running :: proc() -> bool {
+	infos, err := os.read_directory_by_path("/proc", PROC_ENTRIES_MOST, context.temp_allocator)
+	if err != nil {
+		return false
+	}
+	for fi in infos {
+		if _, ok := strconv.parse_int(fi.name); !ok {
+			continue
+		}
+		comm, cerr := os.read_entire_file(path_join({fi.fullpath, "comm"}, context.temp_allocator), context.temp_allocator)
+		if cerr == nil && strings.trim_space(string(comm)) == "steam" {
+			return true
+		}
+	}
+	return false
+}
+
+// The time Steam last wrote loginusers.vdf; Steam writes it once it has
+// signed in, which the original launcher waits for.
+steam_signed_in_at :: proc(steam: string) -> time.Time {
+	t, _ := os.modification_time_by_path(path_join({steam, "config/loginusers.vdf"}, context.temp_allocator))
+	return t
+}
+
+// Starts `steam -silent` and leaves it running.
+steam_start :: proc() -> bool {
+	p, err := os.process_start({command = {"steam", "-silent"}, stdout = os.stdout, stderr = os.stderr})
+	if err != nil {
+		return false
+	}
+	_ = p // Steam outlives the launcher; its handle is not waited on
+	return true
+}
+
+// Starts the game of section; the plan's paths are checked first. A
+// debug run sets WINEDEBUG to debug and writes the game's output to log.
+game_start :: proc(games: ^Ini, section: int, paths: Paths, installed: []string, debug := "", log := "") -> (r: Running, e: Start_Error) {
+	assert((debug == "") == (log == ""))
+	g := game_read(games, section)
+	g.debug = debug
+	if !os.is_file(g.executable) {
+		return r, .No_Executable
+	}
+	pdir := proton_dir(paths, g.proton, installed, context.temp_allocator)
+	if pdir == "" {
+		return r, .No_Proton
+	}
+	f := Found{steam = paths.steam, proton_dir = pdir}
+	if g.runtime {
+		f.runtime_run = runtime_find(paths.steam, pdir, context.temp_allocator)
+		if f.runtime_run == "" {
+			fmt.eprintln("The Steam Linux Runtime this Proton needs is not installed; starting without it.")
+		}
+	}
+	plan := launch_plan(g, f, context.temp_allocator)
+	prefix := game_prefix(g)
+	if err := os.make_directory_all(prefix); err != nil && err != .Exist {
+		delete(prefix)
+		return r, .Spawn_Failed
+	}
+	base, _ := os.environ(context.temp_allocator)
+	env := env_merge(base, plan.env[:], context.temp_allocator)
+	fmt.eprintln("ofl: run", plan.argv[:])
+	out := os.stdout
+	if log != "" {
+		f, ferr := os.open(log, {.Write, .Create, .Trunc}, os.Permissions_Default_File)
+		if ferr != nil {
+			delete(prefix)
+			return r, .No_Log
+		}
+		out = f
+	}
+	p, err := os.process_start({working_dir = plan.dir, command = plan.argv[:], env = env, stdout = out, stderr = log != "" ? out : os.stderr})
+	if log != "" {
+		os.close(out)
+	}
+	if err != nil {
+		delete(prefix)
+		return r, .Spawn_Failed
+	}
+	r = Running{section, p, time.now(), prefix, path_join({pdir, "files/bin"}), strings.clone(log), nil, false}
+	return r, .None
+}
+
+// True once the game has ended; its handle is then freed.
+game_ended :: proc(r: ^Running) -> bool {
+	state, err := os.process_wait(r.process, 0)
+	if err == .Timeout || (err == nil && !state.exited) {
+		return false
+	}
+	return true
+}
+
+// Adds the time r ran to the game's timeSpent, in seconds, as the
+// original launcher counts it, and saves Games.ini.
+game_count_time :: proc(games: ^Ini, r: ^Running) -> os.Error {
+	ran := i64(time.duration_seconds(time.since(r.started)))
+	had_text, _ := ini_get(games, r.section, "timeSpent")
+	had, _ := strconv.parse_i64(had_text)
+	ini_set(games, r.section, "timeSpent", fmt.tprintf("%d", had + ran))
+	return ini_save(games)
+}
+
+// Ends every Wine process of the game's prefix, as the Stop button of
+// the original launcher does.
+game_stop :: proc(r: ^Running) -> bool {
+	wineserver := path_join({r.wine_dir, "wineserver"}, context.temp_allocator)
+	env := []string{fmt.tprintf("WINEPREFIX=%s/pfx", r.prefix)}
+	base, _ := os.environ(context.temp_allocator)
+	p, err := os.process_start({command = {wineserver, "-k"}, env = env_merge(base, env, context.temp_allocator)})
+	if err != nil {
+		return false
+	}
+	_, werr := os.process_wait(p, 10 * time.Second)
+	return werr == nil
+}
+
+// Starts `wineserver -w` on the game's prefix, which ends once every
+// Wine process of it has: the original launcher shows Wait meanwhile.
+// False when it cannot start; there is then nothing to wait for.
+game_settle_start :: proc(r: ^Running) -> bool {
+	wineserver := path_join({r.wine_dir, "wineserver"}, context.temp_allocator)
+	env := []string{fmt.tprintf("WINEPREFIX=%s/pfx", r.prefix)}
+	base, _ := os.environ(context.temp_allocator)
+	p, err := os.process_start({command = {wineserver, "-w"}, env = env_merge(base, env, context.temp_allocator)})
+	if err != nil {
+		return false
+	}
+	r.settle = p
+	return true
+}
+
+// True once wineserver -w has ended, or when it never started.
+game_settled :: proc(r: ^Running) -> bool {
+	p, on := r.settle.?
+	if !on {
+		return true
+	}
+	state, err := os.process_wait(p, 0)
+	return !(err == .Timeout || (err == nil && !state.exited))
+}
+
+running_free :: proc(r: ^Running) {
+	delete(r.prefix)
+	delete(r.wine_dir)
+	delete(r.log)
+}
+
+// Seconds as the original launcher's game menu shows them: whole
+// minutes under an hour, whole hours from then on.
+time_in_game_text :: proc(seconds: i64) -> string {
+	if seconds < 3600 {
+		return fmt.tprintf(tr("%d m"), (seconds + 30) / 60)
+	}
+	return fmt.tprintf(tr("%d h"), (seconds + 1800) / 3600)
+}
+
+// Seconds as "12h 05m" or "5m".
+played_text :: proc(seconds: i64) -> string {
+	h, m := seconds / 3600, seconds / 60 % 60
+	if h > 0 {
+		return fmt.tprintf("%dh %02dm", h, m)
+	}
+	return fmt.tprintf("%dm", m)
+}
