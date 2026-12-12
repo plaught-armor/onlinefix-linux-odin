@@ -53,7 +53,6 @@ Picture :: enum {
 	Steam,
 	Game,
 	No_Image,
-	No_Banner,
 	Tab_View, // the forms' tab bars
 	Tab_Run,
 	Tab_Graphics,
@@ -86,7 +85,6 @@ PICTURE_FILES := [Picture][]u8 {
 	.Steam        = #load("../assets/img/steam.png"),
 	.Game         = #load("../assets/img/game.png"),
 	.No_Image     = #load("../assets/img/noImage.png"),
-	.No_Banner    = #load("../assets/img/noBanner.jpg"),
 	.Tab_View     = #load("../assets/img/palette.png"),
 	.Tab_Run      = #load("../assets/img/startup.png"),
 	.Tab_Graphics = #load("../assets/img/graphics.png"),
@@ -232,6 +230,67 @@ card_of :: proc(w: ^Window, banner: Image) -> Pic {
 	return {texture_rgba(w.renderer, raw_data(out), wide, high), {wide, high}}
 }
 
+BANNER_WIDE :: 768
+BANNER_HIGH :: 512
+// The banner's colour at its bright middle and at its dark corners.
+BANNER_MIDDLE :: [3]f32{93, 52, 144}
+BANNER_EDGE :: [3]f32{39, 22, 76}
+// Cells of the cloudy pattern laid over the banner, across and down.
+CLOUD_WIDE :: 9
+CLOUD_HIGH :: 6
+
+// The banner of a game that has none: a purple glow that darkens towards
+// the corners, with soft clouds in it. Drawn here instead of being kept
+// as a picture, which would be most of the launcher's size.
+// BANNER_WIDE * BANNER_HIGH * 4 bytes come from the allocator.
+banner_default :: proc(allocator := context.allocator) -> Image {
+	pixels := make([]u8, BANNER_WIDE * BANNER_HIGH * 4, allocator)
+	for y in 0 ..< BANNER_HIGH {
+		for x in 0 ..< BANNER_WIDE {
+			u := f32(x) / BANNER_WIDE
+			v := f32(y) / BANNER_HIGH
+			// The glow sits a little right of and above the middle.
+			dx := (u - 0.55) * 1.2
+			dy := v - 0.45
+			glow := 1 - math.smoothstep(f32(0.15), f32(0.85), math.sqrt(dx * dx + dy * dy))
+			cloud := 0.5 * cloud_at(u * CLOUD_WIDE, v * CLOUD_HIGH, 1)
+			cloud += 0.3 * cloud_at(u * CLOUD_WIDE * 2, v * CLOUD_HIGH * 2, 2)
+			cloud += 0.2 * cloud_at(u * CLOUD_WIDE * 4, v * CLOUD_HIGH * 4, 3)
+			// A fine grain, like the photographed backdrop the original used.
+			grain := cloud_height(u32(x), u32(y), 4) * 0.06 - 0.03
+			t := clamp(glow * (0.7 + 0.5 * cloud) + grain, 0, 1)
+			colour := math.lerp(BANNER_EDGE, BANNER_MIDDLE, t)
+			at := (y * BANNER_WIDE + x) * 4
+			pixels[at + 0] = u8(colour.r + 0.5)
+			pixels[at + 1] = u8(colour.g + 0.5)
+			pixels[at + 2] = u8(colour.b + 0.5)
+			pixels[at + 3] = 255
+		}
+	}
+	return {raw_data(pixels), BANNER_WIDE, BANNER_HIGH}
+}
+
+// Smooth noise between 0 and 1 at the point (x, y) of a grid of random
+// heights, one grid for each seed.
+@(private = "file")
+cloud_at :: proc(x, y: f32, seed: u32) -> f32 {
+	assert(x >= 0 && y >= 0)
+	cx, cy := u32(x), u32(y)
+	fx := math.smoothstep(f32(0), f32(1), x - f32(cx))
+	fy := math.smoothstep(f32(0), f32(1), y - f32(cy))
+	top := math.lerp(cloud_height(cx, cy, seed), cloud_height(cx + 1, cy, seed), fx)
+	bottom := math.lerp(cloud_height(cx, cy + 1, seed), cloud_height(cx + 1, cy + 1, seed), fx)
+	return math.lerp(top, bottom, fy)
+}
+
+@(private = "file")
+cloud_height :: proc(x, y, seed: u32) -> f32 {
+	h := x * 374761393 + y * 668265263 + seed * 2246822519
+	h = (h ~ (h >> 13)) * 1274126177
+	h ~= h >> 16
+	return f32(h & 0xffff) / 0xffff
+}
+
 // The look of the game of section s, made the first time it is asked for.
 look_get :: proc(w: ^Window, s: int) -> ^Look {
 	assert(s >= 0 && s < len(w.games.sections))
@@ -244,13 +303,13 @@ look_get :: proc(w: ^Window, s: int) -> ^Look {
 	}
 	l.made = true
 	path, _ := ini_get(w.games, s, "banner")
-	banner, ok := image_read(path)
-	if !ok {
-		banner, ok = image_decode(PICTURE_FILES[.No_Banner])
+	banner, read := image_read(path)
+	if !read {
+		banner = banner_default(context.temp_allocator)
 	}
-	if ok {
-		l.banner = pic_of(w.renderer, banner)
-		l.card = card_of(w, banner)
+	l.banner = pic_of(w.renderer, banner)
+	l.card = card_of(w, banner)
+	if read {
 		stbi.image_free(banner.pixels)
 	}
 	icon_path, _ := ini_get(w.games, s, "icon")
