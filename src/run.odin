@@ -53,6 +53,13 @@ START_ERROR_TEXT := [Start_Error]string {
 	.No_Log        = "The debug log file cannot be written.",
 }
 
+// True when Steam's overlay can work in a game started now: its library
+// is in the Steam folder steam, and Steam runs.
+overlay_ready :: proc(steam: string) -> bool {
+	lib := path_join({steam, "ubuntu12_64", "gameoverlayrenderer.so"}, context.temp_allocator)
+	return os.is_file(lib) && steam_running()
+}
+
 // True when a process named steam runs: what `pidof steam` tells.
 steam_running :: proc() -> bool {
 	infos, err := os.read_directory_by_path("/proc", PROC_ENTRIES_MOST, context.temp_allocator)
@@ -114,7 +121,13 @@ game_start :: proc(games: ^Ini, section: int, paths: Paths, installed: []string,
 		return r, .No_Proton
 	}
 	f := Found{steam = paths.steam, proton_dir = pdir}
-	if g.runtime {
+	if g.umu {
+		f.umu_run = umu_find(paths.home, context.temp_allocator)
+		if f.umu_run == "" {
+			fmt.eprintln("umu-run is not installed; starting in the Steam Linux Runtime instead.")
+		}
+	}
+	if (g.runtime || g.umu) && f.umu_run == "" {
 		f.runtime_run = runtime_find(paths.steam, pdir, context.temp_allocator)
 		if f.runtime_run == "" {
 			fmt.eprintln("The Steam Linux Runtime this Proton needs is not installed; starting without it.")
@@ -257,4 +270,29 @@ played_text :: proc(seconds: i64) -> string {
 		return fmt.tprintf("%dh %02dm", h, m)
 	}
 	return fmt.tprintf("%dm", m)
+}
+
+// The first file named name in a folder of PATH, or "".
+program_find :: proc(name: string, allocator := context.allocator) -> string {
+	PATH_FOLDERS_MOST :: 64
+	rest := os.get_env("PATH", context.temp_allocator)
+	for _ in 0 ..< PATH_FOLDERS_MOST {
+		if rest == "" {
+			break
+		}
+		folder := rest
+		if i := strings.index_byte(rest, ':'); i >= 0 {
+			folder, rest = rest[:i], rest[i + 1:]
+		} else {
+			rest = ""
+		}
+		if folder == "" {
+			continue
+		}
+		path := path_join({folder, name}, context.temp_allocator)
+		if os.is_file(path) {
+			return strings.clone(path, allocator)
+		}
+	}
+	return ""
 }

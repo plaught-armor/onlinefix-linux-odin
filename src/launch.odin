@@ -37,6 +37,8 @@ Game :: struct {
 	wayland:      bool,
 	overlay:      bool,
 	runtime:      bool, // run inside the Steam Linux Runtime
+	umu:          bool, // run through umu-launcher, over runtime
+	no_fixes:     bool, // umu applies none of its fixes for the game
 	debug:        string, // WINEDEBUG for a debug run; empty for none ("-all")
 }
 
@@ -45,6 +47,7 @@ Found :: struct {
 	steam:       string, // Steam's own folder
 	proton_dir:  string, // holds the `proton` script
 	runtime_run: string, // the Steam Linux Runtime's `run`; empty when not used
+	umu_run:     string, // umu-launcher's `umu-run`; empty when not used
 }
 
 Plan :: struct {
@@ -67,6 +70,8 @@ game_read :: proc(ini: ^Ini, section: int) -> (g: Game) {
 	g.wayland = ini_bool(ini, section, "nativeWayland")
 	g.overlay = ini_bool(ini, section, "steamOverlay")
 	g.runtime = ini_bool(ini, section, "steamRuntime")
+	g.umu = ini_bool(ini, section, "umu")
+	g.no_fixes = ini_bool(ini, section, "umuNoFixes")
 	return
 }
 
@@ -148,10 +153,16 @@ launch_plan :: proc(g: Game, f: Found, allocator := context.allocator) -> (p: Pl
 	p.dir = strings.clone(filepath.dir(g.executable), allocator)
 
 	append_words(&p.argv, g.args_before)
-	if f.runtime_run != "" {
+	switch {
+	case f.umu_run != "":
+		// umu picks the runtime the Proton names and starts it in there.
+		append(&p.argv, f.umu_run, g.executable)
+	case f.runtime_run != "":
 		append(&p.argv, f.runtime_run, "--")
+		fallthrough
+	case:
+		append(&p.argv, path_join({f.proton_dir, "proton"}, allocator), "run", g.executable)
 	}
-	append(&p.argv, path_join({f.proton_dir, "proton"}, allocator), "run", g.executable)
 	append_words(&p.argv, g.args_after)
 
 	dx := g.wined3d ? "" : DX_OVERRIDES
@@ -175,6 +186,17 @@ launch_plan :: proc(g: Game, f: Found, allocator := context.allocator) -> (p: Pl
 	// desktops can match the window to its shortcut (issue #47).
 	if g.steam_id != "" {
 		append(&p.env, fmt.aprintf("SteamGameId=%s", g.steam_id, allocator = allocator))
+	}
+	if f.umu_run != "" {
+		// umu sets SteamAppId and SteamGameId from GAMEID, and looks the
+		// game's fixes up by it; umu-default when the game has no id.
+		id := g.steam_id != "" ? g.steam_id : "default"
+		append(&p.env, fmt.aprintf("WINEPREFIX=%s", game_prefix(g, context.temp_allocator), allocator = allocator))
+		append(&p.env, fmt.aprintf("PROTONPATH=%s", f.proton_dir, allocator = allocator))
+		append(&p.env, fmt.aprintf("GAMEID=umu-%s", id, allocator = allocator))
+		if g.no_fixes {
+			append(&p.env, "PROTONFIXES_DISABLE=1")
+		}
 	}
 	env_pairs(&p.env, g.environment, allocator)
 	return

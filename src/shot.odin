@@ -11,12 +11,13 @@ import sdl "vendor:sdl3"
 // without a desktop to screenshot: with OFL_SHOT=<file.png> set, the
 // window draws SHOT_FRAMES frames, writes its picture to the file and
 // closes. OFL_SHOT_SHOW picks what shows: "panel" opens the first
-// game's menu; "game", "launcher", "remove" and "debug" open that form ("protons"
+// game's menu; "game", "launcher", "remove", "debug" and "umu" open that form ("protons"
 // the launcher form's Proton tab) over it, and OFL_SHOT_TAB=<n> the
 // form's tab, counted from 0; "playing" marks the first game as running,
 // with its menu closed; "report" opens the Report form, "crash" tells
 // the first game closed for want of a DLL and "crash_report" opens its
-// report.
+// report. With "umu", OFL_SHOT_UMU=<n> shows the end of an install that
+// exited with n.
 
 SHOT_FRAMES :: 40 // enough for the game menu to finish sliding in
 
@@ -78,6 +79,11 @@ shot_begin :: proc(w: ^Window) {
 		w.form.launcher_tab = .Protons
 	case "remove":
 		form_open_remove(w, 0)
+	case "umu":
+		umu_form_open(w, .Game, 0, false)
+		if code, ok := strconv.parse_int(os.get_env("OFL_SHOT_UMU", context.temp_allocator)); ok {
+			w.umu.result = i32(code)
+		}
 	case "debug":
 		form_open_debug(w, 0)
 	case "report":

@@ -97,6 +97,45 @@ plan_with_runtime_and_overlay :: proc(t: ^testing.T) {
 }
 
 @(test)
+plan_with_umu :: proc(t: ^testing.T) {
+	ini: Ini
+	defer ini_destroy(&ini)
+	ini_parse(&ini, GAMES_SAMPLE)
+	g := game_read(&ini, 0)
+	g.overlay = false
+	p := launch_plan(g, {steam = "/h/.steam/steam", proton_dir = "/pr/GE", umu_run = "/usr/bin/umu-run"}, context.temp_allocator)
+	testing.expect(t, slice.equal(p.argv[:], []string{"/usr/bin/umu-run", "/g/DK2/DoorKickers2.exe"}))
+	want := []string {
+		"WINEDLLOVERRIDES=" + DX_OVERRIDES + "onlinefix=n;steam_api=n;steam_api64=n;onlinefix64=n",
+		"WINEDEBUG=-all,err+module",
+		"STEAM_COMPAT_DATA_PATH=/p/DK2",
+		"STEAM_COMPAT_CLIENT_INSTALL_PATH=/h/.steam/steam",
+		"SteamGameId=1239080",
+		"WINEPREFIX=/p/DK2",
+		"PROTONPATH=/pr/GE",
+		"GAMEID=umu-1239080",
+	}
+	testing.expect(t, slice.equal(p.env[:], want))
+	g.steam_id = ""
+	q := launch_plan(g, {steam = "/h/.steam/steam", proton_dir = "/pr/GE", umu_run = "/usr/bin/umu-run"}, context.temp_allocator)
+	testing.expect_value(t, q.env[len(q.env) - 1], "GAMEID=umu-default")
+	// Skipped fixes are only for umu; Proton alone has none to skip.
+	g.no_fixes = true
+	r := launch_plan(g, {steam = "/h/.steam/steam", proton_dir = "/pr/GE", umu_run = "/usr/bin/umu-run"}, context.temp_allocator)
+	testing.expect_value(t, r.env[len(r.env) - 1], "PROTONFIXES_DISABLE=1")
+	s := launch_plan(g, {steam = "/h/.steam/steam", proton_dir = "/pr/GE"}, context.temp_allocator)
+	testing.expect(t, !slice.contains(s.env[:], "PROTONFIXES_DISABLE=1"))
+}
+
+@(test)
+runtime_from_switches :: proc(t: ^testing.T) {
+	testing.expect_value(t, runtime_of(false, false), Runtime.System)
+	testing.expect_value(t, runtime_of(false, true), Runtime.Steam)
+	testing.expect_value(t, runtime_of(true, false), Runtime.Umu)
+	testing.expect_value(t, runtime_of(true, true), Runtime.Umu)
+}
+
+@(test)
 plan_args_env_wined3d :: proc(t: ^testing.T) {
 	ini: Ini
 	defer ini_destroy(&ini)

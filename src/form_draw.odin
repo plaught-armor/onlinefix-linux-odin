@@ -12,6 +12,7 @@ import mu "vendor:microui"
 FORM_RADIUS :: 10
 BOX_RADIUS :: 15 // a box of rows, a list
 ROW_HIGH :: 58 // a box's row: a label over an entry, or a switch
+ROW_TEXT :: 20 // a row's text starts this far in from its left side
 TAB_BAR_HIGH :: 56
 TAB_WIDE :: 72
 LIST_ROW :: 40 // a row of the Proton list
@@ -30,6 +31,9 @@ CHECK_ON :: mu.Color{0x0f, 0x9d, 0x58, 255}
 TAB_HOVER :: mu.Color{0x48, 0x48, 0x4b, 255}
 TAB_ON :: mu.Color{0x5e, 0x5e, 0x62, 255}
 LIST_HOVER :: mu.Color{0x3d, 0x3d, 0x40, 255}
+FIELD :: mu.Color{0x1a, 0x1a, 0x1e, 255} // a text box's well, darker than a box
+FIELD_EDGE :: mu.Color{0x4a, 0x4a, 0x4f, 255}
+FIELD_RADIUS :: 6
 
 FLAT_COLORS :: [2]mu.Color{FLAT, FLAT_HOVER}
 ACCENT_COLORS :: [2]mu.Color{ACCENT, ACCENT_HOVER}
@@ -43,6 +47,7 @@ Drop_Kind :: enum {
 	Add_Proton,
 	Program, // the Add form's program
 	Inner, // the program inside the archive being added
+	Runtime, // what a game runs Proton in
 }
 
 // A rectangle of the open form, in its logical pixels.
@@ -90,35 +95,70 @@ box_row :: proc(w: ^Window, x, y, wide: f32, i, n: int) -> mu.Rect {
 }
 
 // A switch: a track and a round knob, at the track's left when off.
-switch_draw :: proc(w: ^Window, track: mu.Rect, knob: i32, on, hover: bool) {
-	fill(w, track, on ? ACCENT : (hover ? SWITCH_HOVER : SWITCH_OFF), track.h / 2)
+// off is the track's color while off; hover lightens it to SWITCH_HOVER.
+switch_draw :: proc(w: ^Window, track: mu.Rect, knob: i32, on, hover: bool, off := SWITCH_OFF) {
+	fill(w, track, on ? ACCENT : (hover ? SWITCH_HOVER : off), track.h / 2)
 	inset := (track.h - knob) / 2
 	kx := on ? track.x + track.w - knob - inset : track.x + inset
 	fill(w, {kx, track.y + inset, knob, knob}, on || hover ? WHITE : THUMB, knob / 2)
 }
 
+// Writes text from x, y in lines no wider than wide, at most
+// PARAGRAPH_LINES_MOST of them; the y under the last.
+write_paragraph :: proc(w: ^Window, face: Face, text: string, x, y, wide: f32, color: mu.Color) -> f32 {
+	PARAGRAPH_LINES_MOST :: 8
+	line_high: f32 = face == .Small || face == .Bold_Small ? 16 : 19
+	rest := text
+	at_y := y
+	for _ in 0 ..< PARAGRAPH_LINES_MOST {
+		if rest == "" {
+			break
+		}
+		line: string
+		line, rest = wrap_words(w, face, rest, px(w, wide))
+		write(w, face, line, fat(w, x, at_y, wide, line_high), color)
+		at_y += line_high
+	}
+	return at_y
+}
+
 // A box row with a label and a switch at its right; a press anywhere on
 // the row flips it. A label too long for the row is written smaller.
-switch_row :: proc(w: ^Window, key: string, row: mu.Rect, label: string, state: ^bool) {
+switch_row :: proc(w: ^Window, key: string, row: mu.Rect, label: string, state: ^bool, hint := "") {
 	hover, pressed := form_press(w, key, row)
-	text := tr(label)
-	room := mu.Rect{row.x + px(w, 18), row.y, row.w - px(w, 18 + 36 + 26), row.h}
-	face := text_wide(w, .Regular, text) > room.w ? Face.Small : Face.Regular
-	mu.push_clip_rect(w.ui, room)
-	write(w, face, text, room, FORM_TEXT)
-	mu.pop_clip_rect(w.ui)
-	track := mu.Rect{row.x + row.w - px(w, 18 + 36), row.y + (row.h - px(w, 20)) / 2, px(w, 36), px(w, 20)}
-	switch_draw(w, track, px(w, 18), state^, hover)
+	// The switch sits as far in from the row's right side as from its
+	// top and foot.
+	side := (row.h - px(w, 20)) / 2
+	track := mu.Rect{row.x + row.w - side - px(w, 36), row.y + side, px(w, 36), px(w, 20)}
+	room := mu.Rect{row.x + px(w, ROW_TEXT), row.y, track.x - px(w, 16) - row.x - px(w, ROW_TEXT), row.h}
+	label_hint(w, row, room, label, hint)
+	// Off, the track takes the form's color, as a dropdown in a row does.
+	switch_draw(w, track, px(w, 18), state^, hover, FORM_BG)
 	if pressed {
 		state^ = !state^
 	}
 }
 
-// A text box without a frame. placeholder shows, dimmed, while it is
-// empty and not typed in. True when Enter was pressed in it.
-entry :: proc(w: ^Window, f: ^Field, r: mu.Rect, placeholder := "", center := false) -> (submit: bool) {
+// A text box in a dark well with an edge, so it reads as a place to
+// type; the edge turns the accent color under the mouse and while typed
+// in. well is the whole well; radius rounds it. placeholder shows,
+// dimmed, while it is empty and not typed in. True when Enter was
+// pressed in it.
+entry :: proc(w: ^Window, f: ^Field, well: mu.Rect, placeholder := "", center := false, radius: i32 = -1) -> (submit: bool) {
 	ctx := w.ui
 	id := mu.get_id(ctx, uintptr(f))
+	round := radius >= 0 ? radius : px(w, FIELD_RADIUS)
+	lit := ctx.focus_id == id || (w.form.live && mu.rect_overlaps_vec2(well, ctx.mouse_pos))
+	fill(w, well, lit ? ACCENT : FIELD_EDGE, round)
+	fill(w, {well.x + 1, well.y + 1, well.w - 2, well.h - 2}, FIELD, max(round - 1, 0))
+	// microui writes the text padding in from r's left but clips it at
+	// r's right edge; a clip padding in from both sides keeps the two
+	// margins the same when the text is longer than the box.
+	inset := max(px(w, 6), round / 2)
+	r := mu.Rect{well.x + inset, well.y, well.w - 2 * inset, well.h}
+	margin := inset + ctx.style.padding
+	mu.push_clip_rect(ctx, {well.x + margin, well.y, well.w - 2 * margin, well.h})
+	defer mu.pop_clip_rect(ctx)
 	opt := mu.Options{.NO_FRAME}
 	if center {
 		opt += {.ALIGN_CENTER}
@@ -126,7 +166,7 @@ entry :: proc(w: ^Window, f: ^Field, r: mu.Rect, placeholder := "", center := fa
 	if w.form.live {
 		// microui keeps a text box focused through presses elsewhere; a
 		// press outside it should end the typing.
-		if ctx.focus_id == id && ctx.mouse_pressed_bits != {} && !mu.rect_overlaps_vec2(r, ctx.mouse_pos) {
+		if ctx.focus_id == id && ctx.mouse_pressed_bits != {} && !mu.rect_overlaps_vec2(well, ctx.mouse_pos) {
 			mu.set_focus(ctx, 0)
 		}
 		submit = .SUBMIT in mu.textbox_raw(ctx, f.buf[:], &f.len, id, r, opt)
@@ -142,24 +182,28 @@ entry :: proc(w: ^Window, f: ^Field, r: mu.Rect, placeholder := "", center := fa
 	return
 }
 
-// A box row with a label over a text box.
+// A box row with a label over a text box. The box sits ENTRY_MARGIN in
+// from the row's sides and foot, and the label starts where its text does.
 entry_row :: proc(w: ^Window, row: mu.Rect, label: string, f: ^Field, placeholder := "") -> bool {
-	write(w, .Regular, tr(label), {row.x + px(w, 18), row.y + px(w, 6), row.w - px(w, 36), px(w, 18)}, ROW_LABEL)
-	return entry(w, f, {row.x + px(w, 20), row.y + px(w, 24), row.w - px(w, 32), px(w, 28)}, placeholder)
+	ENTRY_MARGIN :: 8
+	ENTRY_HIGH :: 26
+	#assert(ROW_HIGH - ENTRY_HIGH - ENTRY_MARGIN >= 24) // room for the label
+	write(w, .Regular, tr(label), {row.x + px(w, ROW_TEXT), row.y + px(w, 6), row.w - px(w, 2 * ROW_TEXT), px(w, 18)}, ROW_LABEL)
+	well := mu.Rect{row.x + px(w, ENTRY_MARGIN), row.y + row.h - px(w, ENTRY_MARGIN + ENTRY_HIGH), row.w - px(w, 2 * ENTRY_MARGIN), px(w, ENTRY_HIGH)}
+	return entry(w, f, well, placeholder)
 }
 
 // A text box in a rounded pill.
 pill_entry :: proc(w: ^Window, f: ^Field, r: mu.Rect, center := false) -> bool {
-	fill(w, r, BOX, r.h / 2)
-	return entry(w, f, {r.x + px(w, 8), r.y, r.w - px(w, 16), r.h}, "", center)
+	return entry(w, f, r, "", center, r.h / 2)
 }
 
 // A box row with a label over a choice, with an arrow when it can be
 // pressed to choose again.
 pick_row :: proc(w: ^Window, key: string, row: mu.Rect, label, value: string, enabled := true) -> bool {
 	hover, pressed := press(w, key, row, w.form.live && enabled)
-	write(w, .Regular, tr(label), {row.x + px(w, 18), row.y + px(w, 6), row.w - px(w, 36), px(w, 18)}, ROW_LABEL)
-	shown := mu.Rect{row.x + px(w, 26), row.y + px(w, 24), row.w - px(w, 26 + 40), px(w, 28)}
+	write(w, .Regular, tr(label), {row.x + px(w, ROW_TEXT), row.y + px(w, 6), row.w - px(w, 2 * ROW_TEXT), px(w, 18)}, ROW_LABEL)
+	shown := mu.Rect{row.x + px(w, ROW_TEXT), row.y + px(w, 24), row.w - px(w, ROW_TEXT + 40), px(w, 28)}
 	mu.push_clip_rect(w.ui, shown)
 	write(w, .Regular, value, shown, enabled ? FORM_TEXT : DIM_TEXT)
 	mu.pop_clip_rect(w.ui)
@@ -170,10 +214,11 @@ pick_row :: proc(w: ^Window, key: string, row: mu.Rect, label, value: string, en
 	return pressed
 }
 
-// A rounded box showing a choice and an arrow; pressed, it opens a dropdown.
-combo :: proc(w: ^Window, key: string, r: mu.Rect, value: string) -> bool {
+// A rounded box showing a choice and an arrow; pressed, it opens a
+// dropdown. back is its color: BOX on the form, FORM_BG inside a box row.
+combo :: proc(w: ^Window, key: string, r: mu.Rect, value: string, back := BOX) -> bool {
 	hover, pressed := form_press(w, key, r)
-	fill(w, r, hover ? LIST_HOVER : BOX, r.h / 2)
+	fill(w, r, hover ? LIST_HOVER : back, r.h / 2)
 	shown := mu.Rect{r.x + px(w, 14), r.y, r.w - px(w, 14 + 34), r.h}
 	mu.push_clip_rect(w.ui, shown)
 	write(w, .Regular, value, shown, FORM_TEXT)
@@ -243,19 +288,40 @@ tab_bar :: proc(w: ^Window, labels: [$E]string, pics: [E]Picture, open: E) -> E 
 	return chosen
 }
 
-// A box of switch rows: the flags of one tab, at x, y.
-flags_box :: proc(w: ^Window, flags: []$T, states: []bool, tab: $E, x, y, wide: f32) {
+// A box row's label in room, over up to two lines of hint when there is
+// one. A label too long for room is written smaller.
+label_hint :: proc(w: ^Window, row, room: mu.Rect, label, hint: string) {
+	text := tr(label)
+	face := text_wide(w, .Regular, text) > room.w ? Face.Small : Face.Regular
+	mu.push_clip_rect(w.ui, room)
+	defer mu.pop_clip_rect(w.ui)
+	if hint == "" {
+		write(w, face, text, room, FORM_TEXT)
+		return
+	}
+	// The label and its hint lines, as one block in the row's middle.
+	first, rest := wrap_words(w, .Small, tr(hint), room.w)
+	block := px(w, 18 + 15 * (rest == "" ? 1 : 2))
+	top := row.y + (row.h - block) / 2
+	write(w, face, text, {room.x, top, room.w, px(w, 18)}, FORM_TEXT)
+	write(w, .Small, first, {room.x, top + px(w, 18), room.w, px(w, 15)}, DIM_TEXT)
+	write(w, .Small, rest, {room.x, top + px(w, 33), room.w, px(w, 15)}, DIM_TEXT)
+}
+
+// A box of switch rows: the flags of one tab, at x, y, those only for
+// some runtimes left out unless runtime is one of them.
+flags_box :: proc(w: ^Window, flags: []$T, states: []bool, tab: $E, x, y, wide: f32, runtime := Runtime.System) {
 	assert(len(flags) == len(states))
 	n := 0
 	for flag in flags {
-		n += int(flag.tab == tab)
+		n += int(flag.tab == tab && (flag.only == {} || runtime in flag.only))
 	}
 	i := 0
 	for flag, k in flags {
-		if flag.tab != tab {
+		if flag.tab != tab || (flag.only != {} && runtime not_in flag.only) {
 			continue
 		}
-		switch_row(w, flag.key, box_row(w, x, y, wide, i, n), flag.label, &states[k])
+		switch_row(w, flag.key, box_row(w, x, y, wide, i, n), flag.label, &states[k], flag.hint)
 		i += 1
 	}
 }
@@ -289,6 +355,8 @@ drop_count :: proc(w: ^Window, kind: Drop_Kind) -> int {
 		return len(w.adding.scan.programs)
 	case .Inner:
 		return len(w.adding.unpack.inner)
+	case .Runtime:
+		return len(Runtime)
 	}
 	unreachable()
 }
@@ -309,6 +377,8 @@ drop_label :: proc(w: ^Window, kind: Drop_Kind, i: int) -> string {
 		return add_shown(&w.adding, i)
 	case .Inner:
 		return w.adding.unpack.inner[i]
+	case .Runtime:
+		return runtime_label(w, Runtime(i))
 	}
 	return ""
 }
@@ -324,6 +394,8 @@ drop_pick :: proc(w: ^Window, kind: Drop_Kind, i: int) {
 		add_pick(w, i)
 	case .Inner:
 		w.adding.unpack.pick = i
+	case .Runtime:
+		runtime_pick(w, Runtime(i))
 	}
 }
 

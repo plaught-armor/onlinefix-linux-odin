@@ -26,6 +26,7 @@ Helper_Kind :: enum {
 	Issues, // searches the port's issues for a report, see problems.odin
 	Gh_Check, // asks whether gh is signed in
 	Report_Send, // gh sends a report
+	Umu, // fetches umu-launcher, see umu.odin
 }
 
 // A program started for the user, reaped each frame so none is left a
@@ -83,6 +84,8 @@ helpers_reap :: proc(w: ^Window) {
 			gh_checked(w, ok)
 		case .Report_Send:
 			report_sent(w, ok)
+		case .Umu:
+			umu_installed(w, err == nil && state.exited ? i32(state.exit_code) : -1)
 		}
 	}
 }

@@ -44,3 +44,11 @@ game_ended_keeps_exit_code :: proc(t: ^testing.T) {
 	testing.expect(t, ended)
 	testing.expect_value(t, r.exit_code, 3)
 }
+
+// Without Steam's overlay library the overlay is never ready, whether
+// or not Steam runs.
+@(test)
+overlay_not_ready_without_steam :: proc(t: ^testing.T) {
+	testing.expect(t, !overlay_ready("/nonexistent/steam"))
+	testing.expect(t, !overlay_ready(""))
+}

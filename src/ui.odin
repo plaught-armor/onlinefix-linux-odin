@@ -2,7 +2,6 @@ package ofl
 
 import "core:path/filepath"
 import "core:strconv"
-import "core:strings"
 import "core:time"
 import mu "vendor:microui"
 
@@ -480,20 +479,13 @@ toast_layout :: proc(w: ^Window) -> (lines: [TOAST_LINES_MOST]string, n: int, r:
 	most := w.size.x - px(w, 64)
 	wide := i32(0)
 	for text != "" && n < TOAST_LINES_MOST {
-		cut := len(text)
 		if n < TOAST_LINES_MOST - 1 {
-			for cut > 0 && text_wide(w, .Regular, text[:cut]) > most {
-				space := strings.last_index_byte(text[:cut], ' ')
-				if space <= 0 {
-					break
-				}
-				cut = space
-			}
+			lines[n], text = wrap_words(w, .Regular, text, most)
+		} else {
+			lines[n], text = text, ""
 		}
-		lines[n] = text[:cut]
 		wide = max(wide, text_wide(w, .Regular, lines[n]))
 		n += 1
-		text = strings.trim_left(text[cut:], " ")
 	}
 	line := text_high(w, .Regular) + px(w, 4)
 	box_wide := min(wide + px(w, 32), w.size.x - px(w, 32))

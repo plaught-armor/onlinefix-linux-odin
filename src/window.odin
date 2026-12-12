@@ -78,6 +78,7 @@ Window :: struct {
 	report:      Report,
 	shot:        Shot, // see shot.odin
 	get:         Proton_Get, // see download.odin
+	umu:         Umu, // see umu.odin
 }
 
 // Shows a short message at the bottom of the window for TOAST_TIME, and

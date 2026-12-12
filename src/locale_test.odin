@@ -4,7 +4,7 @@ import "core:testing"
 
 // The names that read the same in every language.
 @(private = "file")
-SAME_TEXTS := [?]string{"", "Proton", "SteamDB", "ProtonDB", "Steam", "Winetricks", "Steam Linux Runtime"}
+SAME_TEXTS := [?]string{"", "Proton", "SteamDB", "ProtonDB", "Steam", "Winetricks", "Steam Linux Runtime", "Steam Runtime", "umu-launcher"}
 
 @(private = "file")
 same_text :: proc(en: string) -> bool {
@@ -55,8 +55,10 @@ locale_tables_covered :: proc(t: ^testing.T) {
 	for s in FOLDERS {append(&tables, s)}
 	for g in GAME_TEXTS {append(&tables, g.label)}
 	for p in LAUNCHER_PATHS {append(&tables, p.label)}
-	for f in LAUNCHER_FLAGS {append(&tables, f.label)}
-	for f in GAME_FLAGS {append(&tables, f.label)}
+	for f in LAUNCHER_FLAGS {append(&tables, f.label, f.hint)}
+	for f in GAME_FLAGS {append(&tables, f.label, f.hint)}
+	for s in RUNTIME_LABELS {append(&tables, s)}
+	for s in RUNTIME_HINTS {append(&tables, s)}
 	for tile in TILES {append(&tables, tile.label)}
 	append(&tables, ABOUT, ORIGINAL_BY)
 	for en in tables {

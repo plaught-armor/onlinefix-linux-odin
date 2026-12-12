@@ -73,8 +73,9 @@ linked in, else the bundled one (MIT, `assets/newtonsoft`) is written.
 
 A game starts the way the original starts it:
 
-- Through the Steam Linux Runtime when that is on (SteamLinuxRuntime_4,
-  sniper or soldier, picked from the GE-Proton version).
+- In the runtime picked for it: this system, the Steam Linux Runtime
+  (SteamLinuxRuntime_4, sniper or soldier, picked from the GE-Proton
+  version), or umu-launcher; see Settings below.
 - With its settings: Steam overlay, WineD3D, Wayland, DLL overrides,
   extra environment and arguments.
 - Steam is started first when it is not running, unless `noSteamRequest`
@@ -128,6 +129,102 @@ Downloads go to the Proton folder. One cut off by the network keeps its
 `.part` file, and the next Download continues from there; Stop throws
 it away. The release list comes from GitHub and is cached for an hour
 in `~/.cache/ofl/ge-releases.json`.
+
+### Settings
+
+Each setting says under its name what it does.
+
+A game's settings (its menu, Run and Graphics tabs):
+
+| Setting | Does |
+|---|---|
+| Runtime | What Proton runs in: This system, Steam Runtime or umu-launcher (see below). The switches under it change with it: those for one runtime show only while it is picked. |
+| Use Steam Overlay | Steam's Shift+Tab overlay in the game, in any of the three runtimes; Steam must be running. |
+| Skip umu's game fixes | umu-launcher only. umu applies none of its per-game fixes (`PROTONFIXES_DISABLE=1`), for a game a fix breaks. |
+| Use WINED3D | `PROTON_USE_WINED3D=1`. DirectX is turned into OpenGL by Wine's own wined3d, in place of into Vulkan by DXVK. It helps old DirectX 8 and 9 games that glitch under DXVK, and a GPU without Vulkan. It is mostly much slower, so leave it off unless a game breaks without it. |
+| Use native Wayland | `PROTON_ENABLE_WAYLAND=1`. Wine draws the game's window straight on the Wayland desktop, without XWayland (the layer that runs X11 programs on Wayland). It can give HDR, sharper fractional scaling and one layer less. It is still experimental: fullscreen, mouse capture or window placement break in some games. It needs a recent Proton (GE-Proton or Proton 10 and later) and does nothing on an X11 desktop. |
+
+**This system, Steam Runtime or umu-launcher.** A game can run Proton
+three ways. The Steam Linux Runtime is a small, fixed Linux system (a set of
+libraries in a container) that Steam ships and that Valve builds and
+tests Proton against; umu-launcher runs the same container without
+Steam.
+
+- **Steam Runtime** (the default, as in the original): the game runs
+  inside the container the way Steam runs Proton games.
+  - For: it behaves the same on any distribution, because the game sees
+    Valve's libraries, not yours. It is what Proton is tested in.
+  - Against: Steam must be installed and must have downloaded the
+    runtime the Proton needs (SteamLinuxRuntime_4 for GE-Proton 11 and
+    later, sniper for 8 to 10, soldier before that); when it has not,
+    the game starts without it and says so. The container hides
+    folders outside your home and some mods, injectors and overlays.
+- **umu-launcher** (`umu-run`, as Lutris, Heroic and Faugus use): the
+  same container, fetched and kept up to date by umu itself.
+  - For: no Steam needed for the runtime. umu applies its database of
+    per-game fixes (protonfixes) by the game's Steam id, and picks the
+    runtime the Proton build asks for.
+  - Against: umu must be installed (see Installing umu-launcher
+    below). It checks for a newer runtime when a
+    game starts, so a start can wait on a download (a few hundred MB
+    the first time, into `~/.local/share/umu`). It sets `SteamAppId` to
+    the game's own id, as Steam does; the other two ways leave it
+    unset. One more program between the launcher and the game when
+    something breaks. When `umu-run` is missing, the game runs in the
+    Steam Linux Runtime instead.
+- **This system**: Proton runs straight on your system's libraries.
+  - For: starts a little faster, and sees everything the container
+    hides.
+  - Against: when your libraries and Proton disagree you get crashes
+    the container would have kept away. Usually fine on an up-to-date
+    distribution, not guaranteed.
+
+Keep the Steam Runtime unless a game fails in it. Pick umu-launcher
+when Steam is not installed, or when a game needs a fix umu knows.
+Pick This system when a game fails inside the container and works
+outside, or needs something the container blocks.
+
+**Installing umu-launcher.** When `umu-run` is not found, the Runtime
+dropdown (on a game's Run tab, or the New games tab) lists "Install
+umu-launcher" in place of umu-launcher. It opens a form that says what
+Install will do on your system, and does it; Done then picks
+umu-launcher as the runtime:
+
+- Arch and systems built on it (Manjaro, EndeavourOS, CachyOS):
+  `pacman -S umu-launcher`, so the system keeps it up to date.
+- Fedora: the `.rpm` for your Fedora version from umu-launcher's newest
+  GitHub release, installed with dnf.
+- Debian 12 and 13, and Ubuntu 24.04 and 26.04 (and systems built on
+  it, such as Linux Mint): the two `.deb` files for your version from
+  that release, installed with apt.
+
+These ask for your password through your desktop's usual dialog
+(pkexec). Install for me only, and Install on any other system
+(SteamOS, NixOS, Bazzite and other image-based systems, or when pkexec
+is missing), needs no password: it puts the zipapp from that release
+in `~/.local/share/OnlineFix Linux Launcher/umu/`, for your user only,
+and needs python3. When an install fails the form says why and what to
+do next; Details opens `umu-install.log` in the same folder, with what
+the package manager said.
+
+The launcher settings, New games tab, hold what a new game starts with.
+Games added earlier keep their own settings. The runtime starts as
+Steam Runtime and Use Steam Overlay starts on, as in the original; a
+new game gets the Steam Runtime only when the runtime its Proton needs
+is installed, and This system otherwise, and the overlay only when
+Steam is installed and running when the game is added. In `Launcher.ini`, This system
+is written as `gamesNoSteamRuntime`, umu-launcher as `gamesUsesUmu`,
+Use Steam Overlay off as `gamesNoSteamOverlay`, and Skip umu's game
+fixes as `gamesUmuNoFixes`.
+
+The Launcher tab:
+
+| Switch | Does |
+|---|---|
+| Fullscreen main window | Opens the launcher full screen. |
+| Do not require running Steam | Plays a game without starting Steam first and waiting for it to sign in. |
+| Don't fetch game art from Steam | New games get no cover or banner downloaded from Steam. |
+| One prefix for all new games | See Prefixes below. |
 
 ### Prefixes
 

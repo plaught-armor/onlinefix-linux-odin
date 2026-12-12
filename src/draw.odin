@@ -395,6 +395,20 @@ write :: proc(w: ^Window, f: Face, s: string, r: mu.Rect, color: mu.Color, align
 	mu.draw_text(w.ui, font, s, {x, r.y + (r.h - high) / 2}, color)
 }
 
+// The longest start of text that fits in wide, cut at a space, and the
+// rest after that space. A first word wider than wide is the whole line.
+wrap_words :: proc(w: ^Window, f: Face, text: string, wide: i32) -> (line, rest: string) {
+	cut := len(text)
+	for cut > 0 && text_wide(w, f, text[:cut]) > wide {
+		space := strings.last_index_byte(text[:cut], ' ')
+		if space <= 0 {
+			break
+		}
+		cut = space
+	}
+	return text[:cut], strings.trim_left(text[cut:], " ")
+}
+
 // The longest start of text that fits in wide, cut at any letter, as the
 // original launcher wraps a card's name; and the rest.
 wrap_letters :: proc(w: ^Window, f: Face, text: string, wide: i32) -> (line, rest: string) {

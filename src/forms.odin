@@ -31,6 +31,7 @@ Form_Kind :: enum {
 	Debug,
 	Add,
 	Report, // see problems.odin
+	Umu, // installs umu-launcher, see umu.odin
 }
 
 Game_Tab :: enum {
@@ -118,7 +119,7 @@ GAME_TEXTS := [?]Game_Text {
 Launcher_Tab :: enum {
 	Paths,
 	Protons,
-	Graphics,
+	New_Games,
 	Launcher,
 	About,
 }
@@ -126,9 +127,9 @@ Launcher_Tab :: enum {
 @(rodata)
 LAUNCHER_TAB_LABELS := [Launcher_Tab]string {
 	.Paths    = "Paths",
-	.Protons  = "Protons",
-	.Graphics = "Graphics",
-	.Launcher = "Launcher",
+	.Protons   = "Protons",
+	.New_Games = "New games",
+	.Launcher  = "Launcher",
 	.About    = "About",
 }
 
@@ -136,7 +137,7 @@ LAUNCHER_TAB_LABELS := [Launcher_Tab]string {
 LAUNCHER_TAB_PICTURES := [Launcher_Tab]Picture {
 	.Paths    = .Tab_Paths,
 	.Protons  = .Tab_Protons,
-	.Graphics = .Tab_Graphics,
+	.New_Games = .Tab_Graphics,
 	.Launcher = .Tab_Launcher,
 	.About    = .Tab_About,
 }
@@ -156,39 +157,119 @@ LAUNCHER_PATHS := [?]Launcher_Path {
 	{.Prefixes_Path, "prefixesPath", "Path for prefixes"},
 }
 
-// A switch of Launcher.ini, and its tab. The gamesUses ones are what a
-// new game starts with.
+// A switch of Launcher.ini, and its tab. Those of the New_Games tab are
+// what a new game starts with. An off key is true when the switch is
+// off, so that a Launcher.ini without it reads as on.
 Launcher_Flag :: struct {
 	key:   string,
 	label: string,
+	hint:  string, // what it does, under its label
 	tab:   Launcher_Tab,
+	off:   bool,
+	only:  bit_set[Runtime], // the runtimes it is shown for; empty for all
 }
+
+// The keys of the defaults that start on.
+NO_RUNTIME_KEY :: "gamesNoSteamRuntime"
+NO_OVERLAY_KEY :: "gamesNoSteamOverlay"
+UMU_KEY :: "gamesUsesUmu"
+
+// What the switches a game and the launcher share do.
+HINT_WINED3D :: "OpenGL in place of DXVK, and slower. For old games, or a GPU without Vulkan."
+HINT_WAYLAND :: "Draws on Wayland without XWayland. New, so some games misbehave."
+HINT_OVERLAY :: "Shift+Tab in the game. Steam must be running."
+HINT_NO_FIXES :: "For a game a fix breaks. umu runs it as it is."
 
 FULLSCREEN_KEY :: "fullscreen"
 
 @(rodata)
 LAUNCHER_FLAGS := [?]Launcher_Flag {
-	{"gamesUsesWined3d", "Use WINED3D", .Graphics},
-	{"gamesUsesWayland", "Use native Wayland", .Graphics},
-	{FULLSCREEN_KEY, "Fullscreen main window", .Launcher},
-	{"noSteamRequest", "Do not require running Steam", .Launcher},
-	{STEAM_ART_OFF_KEY, "Don't fetch game art from Steam", .Launcher},
-	{SHARED_PREFIX_KEY, "One prefix for all new games", .Launcher},
+	{NO_OVERLAY_KEY, "Use Steam Overlay", HINT_OVERLAY, .New_Games, true, {}},
+	{"gamesUmuNoFixes", "Skip umu's game fixes", HINT_NO_FIXES, .New_Games, false, {.Umu}},
+	{"gamesUsesWined3d", "Use WINED3D", HINT_WINED3D, .New_Games, false, {}},
+	{"gamesUsesWayland", "Use native Wayland", HINT_WAYLAND, .New_Games, false, {}},
+	{FULLSCREEN_KEY, "Fullscreen main window", "Opens this launcher full screen.", .Launcher, false, {}},
+	{"noSteamRequest", "Do not require running Steam", "Plays a game without starting Steam first and waiting for it to sign in.", .Launcher, false, {}},
+	{STEAM_ART_OFF_KEY, "Don't fetch game art from Steam", "New games get no cover or banner downloaded from Steam.", .Launcher, false, {}},
+	{SHARED_PREFIX_KEY, "One prefix for all new games", "New games share prefixes/Shared, so what is installed in it once serves them all.", .Launcher, false, {}},
+}
+
+// What a game runs Proton in. A game stores it as its steamRuntime and
+// umu switches, and the launcher as NO_RUNTIME_KEY and UMU_KEY.
+Runtime :: enum {
+	System, // Proton straight on this system
+	Steam, // the Steam Linux Runtime
+	Umu, // umu-launcher
+}
+
+@(rodata)
+RUNTIME_LABELS := [Runtime]string {
+	.System = "This system",
+	.Steam  = "Steam Runtime",
+	.Umu    = "umu-launcher",
+}
+
+@(rodata)
+RUNTIME_HINTS := [Runtime]string {
+	.System = "Proton runs straight on this system.",
+	.Steam  = "Proton runs inside Steam's container.",
+	.Umu    = "Steam's container and game fixes, without Steam.",
+}
+
+// The runtime of a game's or the launcher's two switches; umu wins over
+// the Steam Runtime, as when the game is run.
+runtime_of :: proc(umu, steam: bool) -> Runtime {
+	return umu ? .Umu : (steam ? .Steam : .System)
+}
+
+// A runtime as the dropdown lists it: umu-launcher, while umu-run is
+// not found, as the way to install it.
+runtime_label :: proc(w: ^Window, r: Runtime) -> string {
+	return tr(r == .Umu && w.umu.state != .Found ? "Install umu-launcher" : RUNTIME_LABELS[r])
+}
+
+// Picks r for the open form; umu-launcher, while umu-run is not found,
+// asks the form to open the install form.
+runtime_pick :: proc(w: ^Window, r: Runtime) {
+	if r == .Umu && w.umu.state != .Found {
+		w.form.umu_ask = true
+		return
+	}
+	w.form.runtime = r
+}
+
+// The runtime dropdown's combo in r, with what the runtime does.
+@(private = "file")
+runtime_combo :: proc(w: ^Window, r: mu.Rect, back := BOX) {
+	if combo(w, "runtime", r, tr(RUNTIME_LABELS[w.form.runtime]), back) {
+		drop_open(w, .Runtime, r)
+	}
+}
+
+// What the picked runtime does, or that it is missing.
+@(private = "file")
+runtime_hint :: proc(w: ^Window) -> string {
+	if w.form.runtime == .Umu && w.umu.state != .Found {
+		return "umu-run is not found; the game starts in the Steam Runtime."
+	}
+	return RUNTIME_HINTS[w.form.runtime]
 }
 
 // A game setting switched on or off.
 Game_Flag :: struct {
 	key:   string,
 	label: string,
+	hint:  string, // what it does, under its label
 	tab:   Game_Tab,
+	only:  bit_set[Runtime], // the runtimes it is shown for; empty for all
 }
 
 @(rodata)
 GAME_FLAGS := [?]Game_Flag {
-	{"steamOverlay", "Use Steam Overlay", .Run},
-	{"steamRuntime", "Use Steam Runtime", .Run},
-	{"wined3d", "Use WINED3D", .Graphics},
-	{"nativeWayland", "Use native Wayland", .Graphics},
+	{"steamOverlay", "Use Steam Overlay", HINT_OVERLAY, .Run, {}},
+	{"umuNoFixes", "Skip umu's game fixes", HINT_NO_FIXES, .Run, {.Umu}},
+	{"wined3d", "Use WINED3D", HINT_WINED3D, .Graphics, {}},
+	{"nativeWayland", "Use native Wayland", HINT_WAYLAND, .Graphics, {}},
 }
 
 Form :: struct {
@@ -199,6 +280,8 @@ Form :: struct {
 	fields:         [Field_Kind]Field,
 	flags:          [len(GAME_FLAGS)]bool,
 	launcher_flags: [len(LAUNCHER_FLAGS)]bool,
+	runtime:        Runtime, // a Game's, or the launcher's for new games
+	umu_ask:        bool, // the runtime dropdown asks to install umu
 	remove_files:   bool,
 	remove_prefix:  bool,
 	// Set each frame by forms, for the widgets.
@@ -217,7 +300,12 @@ form_start :: proc(w: ^Window, kind: Form_Kind, s: int) {
 	f := &w.form
 	f.kind, f.section, f.tab = kind, s, .View
 	f.drop, f.drop_scroll, f.list_scroll, f.remove_ask = .None, 0, 0, -1
+	f.umu_ask = false
 	w.menu = .None
+}
+
+form_open_umu :: proc(w: ^Window, s: int) {
+	form_start(w, .Umu, s)
 }
 
 form_open_game :: proc(w: ^Window, s: int) {
@@ -236,12 +324,15 @@ form_open_game :: proc(w: ^Window, s: int) {
 	for flag, i in GAME_FLAGS {
 		f.flags[i] = ini_bool(w.games, s, flag.key)
 	}
+	f.runtime = runtime_of(ini_bool(w.games, s, "umu"), ini_bool(w.games, s, "steamRuntime"))
+	umu_check(w)
 }
 
 form_open_launcher :: proc(w: ^Window) {
 	form_start(w, .Launcher, -1)
 	f := &w.form
 	f.launcher_tab = .Paths
+	umu_check(w)
 	s := ini_find(w.launcher, "User Settings")
 	for p in LAUNCHER_PATHS {
 		v: string
@@ -256,8 +347,9 @@ form_open_launcher :: proc(w: ^Window) {
 	}
 	field_set(&f.fields[.Default_Proton], proton)
 	for flag, i in LAUNCHER_FLAGS {
-		f.launcher_flags[i] = s >= 0 && ini_bool(w.launcher, s, flag.key)
+		f.launcher_flags[i] = (s >= 0 && ini_bool(w.launcher, s, flag.key)) != flag.off
 	}
+	f.runtime = runtime_of(s >= 0 && ini_bool(w.launcher, s, UMU_KEY), s < 0 || !ini_bool(w.launcher, s, NO_RUNTIME_KEY))
 }
 
 form_open_remove :: proc(w: ^Window, s: int) {
@@ -323,6 +415,7 @@ FORM_TITLES := [Form_Kind]string {
 	.Debug    = "Debug run",
 	.Add      = "Adding a new game",
 	.Report   = "Report a problem",
+	.Umu      = "Install umu-launcher",
 }
 
 // The open form's size in logical pixels, as the original's windows.
@@ -342,6 +435,8 @@ form_size :: proc(w: ^Window) -> [2]f32 {
 		return w.adding.source == .Folder ? {416, 392} : {656, 392}
 	case .Report:
 		return {640, 440}
+	case .Umu:
+		return {560, 312}
 	}
 	return {}
 }
@@ -353,7 +448,7 @@ forms :: proc(w: ^Window, live: bool) {
 	if f.kind == .None {
 		return
 	}
-	if f.section >= len(w.games.sections) || (f.kind != .Launcher && f.kind != .Add && f.kind != .Report && f.section < 0) {
+	if f.section >= len(w.games.sections) || (f.kind != .Launcher && f.kind != .Add && f.kind != .Report && f.kind != .Umu && f.section < 0) {
 		f.kind = .None
 		return
 	}
@@ -393,6 +488,8 @@ forms :: proc(w: ^Window, live: bool) {
 		form_add(w)
 	case .Report:
 		form_report(w)
+	case .Umu:
+		form_umu(w)
 	}
 	mu.pop_clip_rect(ctx)
 	// Not live in the frame it opened: the press that opened it would
@@ -407,6 +504,9 @@ form_close :: proc(w: ^Window) {
 	f := &w.form
 	switch f.kind {
 	case .None, .Remove, .Debug, .Add, .Report:
+	case .Umu:
+		umu_form_close(w)
+		return
 	case .Game:
 		if !form_game_save(w) {
 			return
@@ -426,7 +526,7 @@ form_game :: proc(w: ^Window) {
 	case .Run:
 		form_game_run(w)
 	case .Graphics:
-		flags_box(w, GAME_FLAGS[:], f.flags[:], Game_Tab.Graphics, 216, 130, 272)
+		flags_box(w, GAME_FLAGS[:], f.flags[:], Game_Tab.Graphics, 152, 130, 400)
 	}
 	f.tab = tab_bar(w, TAB_LABELS, TAB_PICTURES, f.tab)
 }
@@ -447,13 +547,13 @@ form_game_view :: proc(w: ^Window) {
 	if icon_button(w, "banner", fat(w, 537, 180, 32, 32), .Edit, 14, ROUND_COLORS, px(w, 16)) {
 		dialog_open(w, .Banner)
 	}
-	renamed := pill_entry(w, &f.fields[.Name], fat(w, 242, 253, 184, 32), center = true)
+	renamed := pill_entry(w, &f.fields[.Name], fat(w, 260, 253, 184, 32), center = true)
 	changed := strings.trim_space(field_text(&f.fields[.Name])) != w.games.sections[f.section]
-	tick := icon_button(w, "rename", fat(w, 431, 253, 32, 32), .Ok, 14, ACCENT_COLORS, px(w, 16), changed)
+	tick := icon_button(w, "rename", fat(w, 449, 253, 32, 32), .Ok, 14, ACCENT_COLORS, px(w, 16), changed)
 	if (tick || renamed) && changed {
 		form_game_save(w)
 	}
-	if form_button(w, "steam", fat(w, 262, 309, 180, 30), tr("Fetch from Steam"), .Regular, FLAT_COLORS) {
+	if form_button(w, "steam", fat(w, 260, 309, 184, 30), tr("Fetch from Steam"), .Regular, FLAT_COLORS) {
 		form_steam_art(w)
 	}
 }
@@ -519,8 +619,17 @@ form_game_run :: proc(w: ^Window) {
 		entry_row(w, box_row(w, 44, 112, 270, i, n), t.label, &f.fields[t.field])
 		i += 1
 	}
-	heading(w, "Additional features", 386, 116, 272, 20)
-	flags_box(w, GAME_FLAGS[:], f.flags[:], Game_Tab.Run, 386, 142, 272)
+	heading(w, "Runtime", 386, 86, 272, 20)
+	runtime_combo(w, fat(w, 386, 112, 272, 30))
+	write_paragraph(w, .Small, tr(runtime_hint(w)), 390, 148, 264, DIM_TEXT)
+	heading(w, "Additional features", 386, 198, 272, 20)
+	flags_box(w, GAME_FLAGS[:], f.flags[:], Game_Tab.Run, 386, 224, 272, f.runtime)
+	if f.umu_ask {
+		f.umu_ask = false
+		if form_game_save(w) {
+			umu_form_open(w, .Game, f.section, true)
+		}
+	}
 }
 
 // Writes the game form to Games.ini. False, with the form kept open,
@@ -557,6 +666,8 @@ form_game_save :: proc(w: ^Window) -> bool {
 	for flag, i in GAME_FLAGS {
 		ini_set_bool(w.games, s, flag.key, f.flags[i])
 	}
+	ini_set_bool(w.games, s, "steamRuntime", f.runtime == .Steam)
+	ini_set_bool(w.games, s, "umu", f.runtime == .Umu)
 	if err := ini_save(w.games); err != nil {
 		toast(w, "Games.ini cannot be saved: %v", err)
 	}
@@ -575,11 +686,19 @@ form_launcher :: proc(w: ^Window) {
 		}
 	case .Protons:
 		form_protons(w)
-	case .Graphics:
-		heading(w, "Default graphics settings for new games", 0, 116, 656, 20)
-		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.Graphics, 192, 146, 272)
+	case .New_Games:
+		heading(w, "What new games start with", 0, 18, 656, 20)
+		row := box_row(w, 88, 46, 480, 0, 1)
+		label_hint(w, row, {row.x + px(w, ROW_TEXT), row.y, row.w - px(w, ROW_TEXT + 190 + 14 + 16), row.h}, "Runtime", runtime_hint(w))
+		runtime_combo(w, {row.x + row.w - px(w, 14 + 190), row.y + (row.h - px(w, 30)) / 2, px(w, 190), px(w, 30)}, FORM_BG)
+		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.New_Games, 88, 116, 480, f.runtime)
+		if f.umu_ask {
+			f.umu_ask = false
+			form_launcher_save(w)
+			umu_form_open(w, .Launcher, -1, true)
+		}
 	case .Launcher:
-		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.Launcher, 172, 92, 312)
+		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.Launcher, 88, 92, 480)
 	case .About:
 		form_about(w)
 	}
@@ -713,9 +832,11 @@ form_launcher_save :: proc(w: ^Window) {
 	ini_set(w.launcher, s, "defaultProton", field_text(&f.fields[.Default_Proton]))
 	fullscreen := false
 	for flag, i in LAUNCHER_FLAGS {
-		ini_set_bool(w.launcher, s, flag.key, f.launcher_flags[i])
+		ini_set_bool(w.launcher, s, flag.key, f.launcher_flags[i] != flag.off)
 		fullscreen ||= flag.key == FULLSCREEN_KEY && f.launcher_flags[i]
 	}
+	ini_set_bool(w.launcher, s, NO_RUNTIME_KEY, f.runtime == .System)
+	ini_set_bool(w.launcher, s, UMU_KEY, f.runtime == .Umu)
 	if err := ini_save(w.launcher); err != nil {
 		toast(w, "Launcher.ini cannot be saved: %v", err)
 	}
@@ -802,8 +923,9 @@ form_add_source :: proc(w: ^Window) {
 			drop_open(w, .Inner, inner)
 		}
 		pass := box_row(w, X, 72, 300, 1, 4)
-		typed := entry_row(w, {pass.x, pass.y, pass.w - px(w, 74), pass.h}, "Password", &f.fields[.Password])
-		open := form_button(w, "open", {pass.x + pass.w - px(w, 82), pass.y + px(w, 15), px(w, 68), px(w, 28)}, tr("Open"), .Regular, FLAT_COLORS)
+		// Open sits at the row's right, level with the text box, 8 in.
+		typed := entry_row(w, {pass.x, pass.y, pass.w - px(w, 76), pass.h}, "Password", &f.fields[.Password])
+		open := form_button(w, "open", {pass.x + pass.w - px(w, 76), pass.y + pass.h - px(w, 34), px(w, 68), px(w, 26)}, tr("Open"), .Regular, FLAT_COLORS)
 		if typed || open {
 			archive_list(w)
 		}
