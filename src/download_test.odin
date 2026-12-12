@@ -34,6 +34,30 @@ releases_from_github :: proc(t: ^testing.T) {
 	testing.expect(t, !bad_ok && bad == nil)
 }
 
+// A fetched answer is rewritten as the short list, which reads back as
+// the same releases.
+@(test)
+releases_cache_shortened :: proc(t: ^testing.T) {
+	dir := "build/test_releases"
+	defer os.remove_all(dir)
+	testing.expect_value(t, os.make_directory_all(dir), nil)
+	path := path_join({dir, "ge-releases.json"}, context.temp_allocator)
+	testing.expect_value(t, os.write_entire_file(path, transmute([]u8)string(RELEASES_FIXTURE)), nil)
+	first := releases_fetched_read(path)
+	defer releases_free(first)
+	again, fresh := releases_read(path)
+	defer releases_free(again)
+	testing.expect(t, fresh)
+	testing.expect_value(t, len(again), len(first))
+	for r, i in again {
+		testing.expect_value(t, r, first[i])
+	}
+	body, err := os.read_entire_file(path, context.temp_allocator)
+	testing.expect_value(t, err, nil)
+	testing.expect(t, len(body) < len(RELEASES_FIXTURE))
+	testing.expect(t, !os.exists(path_join({dir, "ge-releases.json.part"}, context.temp_allocator)))
+}
+
 @(test)
 tags_as_folder_names :: proc(t: ^testing.T) {
 	testing.expect(t, tag_valid("GE-Proton10-26"))

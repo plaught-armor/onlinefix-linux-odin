@@ -164,6 +164,35 @@ releases_read :: proc(path: string, allocator := context.allocator) -> (list: []
 	return parsed, terr == nil && time.since(t) < RELEASES_FRESH
 }
 
+// Reads the releases a fetch just wrote and writes them back as the
+// small list releases_parse reads: GitHub's answer holds every release's
+// notes, about 450 KB that each start would parse again. The rewrite
+// keeps the same shape, so an old cache still reads; a failed rewrite
+// leaves GitHub's answer in place.
+releases_fetched_read :: proc(path: string, allocator := context.allocator) -> []Release {
+	list, _ := releases_read(path, allocator)
+	if list == nil {
+		return nil
+	}
+	short := make([]Gh_Release, len(list), context.temp_allocator)
+	assets := make([]Gh_Asset, len(list), context.temp_allocator)
+	for r, i in list {
+		assets[i] = {strings.concatenate({r.name, ".tar.gz"}, context.temp_allocator), "application/gzip", r.url, r.size}
+		short[i] = {r.name, assets[i:i + 1]}
+	}
+	text, merr := json.marshal(short, allocator = context.temp_allocator)
+	if merr != nil {
+		return list
+	}
+	part := strings.concatenate({path, ".part"}, context.temp_allocator)
+	if os.write_entire_file(part, text) == nil {
+		if os.rename(part, path) != nil {
+			os.remove(part)
+		}
+	}
+	return list
+}
+
 // Runs a script and waits, its output on the terminal; for the command
 // line, which has no frames to reap helpers in.
 @(private = "file")
@@ -187,7 +216,7 @@ cli_proton :: proc(paths: ^Paths, installed: ^[]string, proton: string) -> bool 
 		os.make_directory_all(filepath.dir(cache))
 		if script_wait({"sh", "-c", RELEASES_SCRIPT, "ofl-releases", cache, GE_RELEASES_URL}) {
 			releases_free(list)
-			list, _ = releases_read(cache)
+			list = releases_fetched_read(cache)
 		} else {
 			fmt.eprintln("ofl: GitHub cannot be reached; using the builds installed")
 		}
@@ -252,7 +281,7 @@ releases_fetched :: proc(w: ^Window, ok: bool) {
 	w.get.fetching = false
 	list: []Release
 	if ok {
-		list, _ = releases_read(releases_cache_path(w.paths.home, context.temp_allocator))
+		list = releases_fetched_read(releases_cache_path(w.paths.home, context.temp_allocator))
 	}
 	w.get.failed = !ok || list == nil
 	if !w.get.failed {
