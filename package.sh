@@ -5,7 +5,7 @@
 # ofl and the SDL3 it bundles are linked by `zig cc` against glibc 2.31,
 # so the AppImage does not need the newer glibc of the machine it was
 # built on. SDL3 is built from source once and kept in build/sdl3; its
-# video and audio backends (Wayland, X11, PipeWire, ...) are loaded from
+# video backends (Wayland, X11, ...) are loaded from
 # the user's system at run time, as SDL always does.
 #
 # Needs: odin, zig, cmake, ninja, curl, and the development headers SDL's
@@ -59,7 +59,9 @@ EOF
 chmod +x "$zcc"
 
 sdl_src=build/sdl3/SDL3-$SDL_VERSION
-sdl_out=build/sdl3/b-$SDL_VERSION
+# The launcher only draws a window: audio, input devices, the GPU API and
+# the rest are left out of the bundled SDL to keep the AppImage small.
+sdl_out=build/sdl3/b-$SDL_VERSION-video
 if ! [ -f "$sdl_out/libSDL3.so.0" ]; then
 	if ! [ -d "$sdl_src" ]; then
 		echo "downloading SDL $SDL_VERSION from $SDL_URL"
@@ -69,8 +71,11 @@ if ! [ -f "$sdl_out/libSDL3.so.0" ]; then
 	fi
 	# The system's headers come after zig's glibc ones, for the backends'.
 	CC=$zcc CFLAGS="-idirafter /usr/include" cmake -S "$sdl_src" -B "$sdl_out" -G Ninja \
-		-DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=ON -DSDL_STATIC=OFF \
-		-DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=OFF >/dev/null
+		-DCMAKE_BUILD_TYPE=MinSizeRel -DSDL_SHARED=ON -DSDL_STATIC=OFF \
+		-DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=OFF \
+		-DSDL_AUDIO=OFF -DSDL_JOYSTICK=OFF -DSDL_HAPTIC=OFF -DSDL_HIDAPI=OFF \
+		-DSDL_SENSOR=OFF -DSDL_CAMERA=OFF -DSDL_POWER=OFF -DSDL_TRAY=OFF \
+		-DSDL_GPU=OFF -DSDL_RENDER_GPU=OFF -DSDL_VULKAN=OFF -DSDL_RENDER_VULKAN=OFF >/dev/null
 	ninja -C "$sdl_out"
 fi
 
