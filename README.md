@@ -9,6 +9,17 @@ JPHP/DevelNext on Java 8.
 - Shares the original's settings files, so both can be used on the same
   games.
 
+## Screenshots
+
+The games shown are made up; `docs/shots.sh` draws them and takes these.
+
+| | |
+|---|---|
+| ![The game list](docs/games.png) | ![A game's menu](docs/game-menu.png) |
+| The game list | A game's menu |
+| ![A game's Run settings](docs/game-run.png) | ![What new games start with](docs/new-games.png) |
+| A game's Run settings | What new games start with |
+
 ## Install
 
 Download `OnlineFix_Launcher-x86_64.AppImage` from a release, then:

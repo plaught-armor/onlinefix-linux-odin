@@ -62,7 +62,8 @@ shot_begin :: proc(w: ^Window) {
 		}
 		return
 	}
-	w.picked, w.open = 0, true
+	// Opened at once: frames come faster than the slide's timer here.
+	w.picked, w.open, w.slide = 0, true, 1
 	switch show {
 	case "game":
 		form_open_game(w, 0)
