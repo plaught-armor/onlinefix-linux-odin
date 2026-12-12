@@ -1,56 +1,16 @@
 #!/bin/sh
-# Takes the README's screenshots into docs/: builds a demo home in
-# build/demo with made-up games and art drawn here (no real game's name
-# or art), then runs build/ofl in its screenshot mode against it.
-# Needs ImageMagick (magick) and a built build/ofl.
+# Takes the README's screenshots into docs/: copies your games list into
+# a demo home in build/demo, with prefix paths left out so no folder
+# names show, then runs build/ofl in its screenshot mode against it.
+# Your own settings are only read. Needs a built build/ofl.
 set -e
 cd "$(dirname "$0")/.."
+games=${1:-$HOME/.config/OFME-Linux/Games.ini}
 demo=$PWD/build/demo
 conf=$demo/.config/OFME-Linux
 rm -rf "$demo"
-mkdir -p "$conf/banners" "$conf/icons"
-
-: >"$conf/Games.ini"
-# name|from color|to color|letters
-while IFS='|' read -r name from to letters; do
-	[ -n "$name" ] || continue
-	key=$(printf '%s' "$name" | tr -cd 'A-Za-z')
-	mkdir -p "$demo/Games/$key"
-	: >"$demo/Games/$key/$key.exe"
-	magick -size 460x215 "gradient:$from-$to" \
-		-fill 'rgba(255,255,255,0.12)' -draw 'circle 360,60 360,170' \
-		-fill 'rgba(255,255,255,0.08)' -draw 'circle 90,190 90,280' \
-		-fill 'rgba(0,0,0,0.18)' -draw 'polygon 0,215 180,120 330,215' \
-		"$conf/banners/$key.png"
-	magick -size 64x64 "gradient:$to-$from" \
-		-font DejaVu-Sans-Bold -pointsize 26 -fill white -gravity center \
-		-annotate +0+0 "$letters" "$conf/icons/$key.png"
-	cat >>"$conf/Games.ini" <<INI
-[$name]
-executable=$demo/Games/$key/$key.exe
-mainPath=$demo/Games/$key
-prefixPath=
-icon=$conf/icons/$key.png
-banner=$conf/banners/$key.png
-steamID=
-argsBefore=
-argsAfter=
-environment=
-overrides=
-proton=
-steamOverlay=false
-steamRuntime=true
-wined3d=false
-nativeWayland=false
-
-INI
-done <<'GAMES'
-Starfall Outpost|#1d3557|#e63946|SO
-Moss and Iron|#2d6a4f|#95d5b2|MI
-Tidebreaker|#023e8a|#48cae4|TB
-Lantern Road|#6a040f|#f48c06|LR
-Glass Orchard|#3c096c|#c77dff|GO
-GAMES
+mkdir -p "$conf"
+sed 's/^prefixPath=.*/prefixPath=/' "$games" >"$conf/Games.ini"
 
 cat >"$conf/Launcher.ini" <<'INI'
 [User Settings]

@@ -11,7 +11,7 @@ JPHP/DevelNext on Java 8.
 
 ## Screenshots
 
-The games shown are made up; `docs/shots.sh` draws them and takes these.
+`docs/shots.sh` takes these from your own games list.
 
 | | |
 |---|---|
