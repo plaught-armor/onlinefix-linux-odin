@@ -73,14 +73,19 @@ Window :: struct {
 	toast:       [TOAST_MOST]u8,
 	toast_len:   int,
 	toast_until: time.Time,
+	toast_report: bool, // the toast opens a report of w.crash when pressed
+	crash:       Crash, // see problems.odin
+	report:      Report,
 	shot:        Shot, // see shot.odin
 	get:         Proton_Get, // see download.odin
 }
 
 // Shows a short message at the bottom of the window for TOAST_TIME, and
-// on the terminal.
+// on the terminal and in the launcher's log.
 toast :: proc(w: ^Window, format: string, args: ..any) {
-	fmt.eprintln("ofl:", toast_quiet(w, format, ..args))
+	s := toast_quiet(w, format, ..args)
+	fmt.eprintln("ofl:", s)
+	log_line(s)
 }
 
 // A toast not written to the terminal, for one shown again and again.
@@ -88,6 +93,7 @@ toast_quiet :: proc(w: ^Window, format: string, args: ..any) -> string {
 	s := fmt.bprintf(w.toast[:], tr(format), ..args)
 	w.toast_len = len(s)
 	w.toast_until = time.time_add(time.now(), TOAST_TIME)
+	w.toast_report = false
 	return s
 }
 
@@ -160,6 +166,8 @@ faces_bake :: proc(w: ^Window) {
 @(private = "file")
 window_end :: proc(w: ^Window) {
 	download_end(w)
+	crash_free(&w.crash)
+	report_free(&w.report)
 	adding_clear(&w.adding)
 	looks_drop(w)
 	delete(w.looks)
@@ -363,6 +371,8 @@ window :: proc(games, launcher: ^Ini, paths: Paths, installed: []string) -> int 
 		launcher  = launcher,
 		paths     = paths,
 		installed = installed,
+		crash     = {section = -1},
+		report    = {section = -1, pick = -1},
 	}
 	window_begin(&w)
 	defer window_end(&w)

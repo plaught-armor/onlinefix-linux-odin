@@ -10,6 +10,9 @@ import "core:strings"
 
 // The DLLs DXVK and VKD3D replace; left out when the game uses WineD3D.
 DX_OVERRIDES :: "d3d11=n;d3d10=n;d3d10core=n;dxgi=n;openvr_api_dxvk=n;d3d12=n;d3d12core=n;d3d9=n;d3d8=n;"
+// A plain run's WINEDEBUG: Wine quiet but for the DLLs a game cannot
+// load, which its log then shows (see problems.odin).
+PLAIN_WINEDEBUG :: "-all,err+module"
 
 // The separators of the `environment` key: pairs by four backslashes,
 // name and value by four equals signs (envViewer::parseEnvironmentArray).
@@ -153,7 +156,7 @@ launch_plan :: proc(g: Game, f: Found, allocator := context.allocator) -> (p: Pl
 
 	dx := g.wined3d ? "" : DX_OVERRIDES
 	append(&p.env, fmt.aprintf("WINEDLLOVERRIDES=%s%s", dx, g.overrides, allocator = allocator))
-	append(&p.env, fmt.aprintf("WINEDEBUG=%s", g.debug != "" ? g.debug : "-all", allocator = allocator))
+	append(&p.env, fmt.aprintf("WINEDEBUG=%s", g.debug != "" ? g.debug : PLAIN_WINEDEBUG, allocator = allocator))
 	append(&p.env, fmt.aprintf("STEAM_COMPAT_DATA_PATH=%s", game_prefix(g, context.temp_allocator), allocator = allocator))
 	append(&p.env, fmt.aprintf("STEAM_COMPAT_CLIENT_INSTALL_PATH=%s", f.steam, allocator = allocator))
 	if g.wined3d {

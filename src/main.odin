@@ -17,6 +17,7 @@ import "core:time"
 USAGE :: "usage: ofl [list | install | uninstall | run <game> | <game>]"
 
 main :: proc() {
+	context.assertion_failure_proc = assert_logged
 	os.exit(ofl(os.args[1:]))
 }
 
@@ -26,6 +27,8 @@ ofl :: proc(args: []string) -> int {
 		fmt.eprintln("ofl: HOME is not set")
 		return 1
 	}
+	log_begin(home)
+	defer log_end()
 	if len(args) == 1 && (args[0] == "install" || args[0] == "uninstall") {
 		return cli_install(home, args[0] == "install")
 	}

@@ -77,7 +77,8 @@ fi
 objs=build/aobj
 rm -rf "$objs"
 mkdir -p "$objs"
-odin build src -build-mode:obj -out:"$objs/ofl.o" -o:speed -vet -strict-style -warnings-as-errors
+version=$(git describe --tags --always --dirty 2>/dev/null || echo 0.1.0)
+odin build src -build-mode:obj -out:"$objs/ofl.o" -define:OFL_VERSION="$version" -o:speed -vet -strict-style -warnings-as-errors
 "$zcc" -O2 -c packaging/glibc_compat.c -o "$objs/glibc_compat.o"
 stb=$(odin root)/vendor/stb/lib
 "$zcc" "$objs"/*.o -o build/ofl-portable -L"$sdl_out" -lSDL3 \

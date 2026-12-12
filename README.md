@@ -88,8 +88,13 @@ A game starts the way the original starts it:
 `"..."`, `'...'` or a backslash keep a space inside one argument.
 
 A debug run writes the game's output to `~/.cache/ofl/<game>.log` and
-opens it when the game ends. A plain run that closes within 15 seconds,
-or with an exit code other than 0, says so and points to the debug run.
+opens it when the game ends. A plain run keeps Wine's errors only
+(`WINEDEBUG=-all,err+module`) in `~/.cache/ofl/<game>.last.log`. When a
+plain run closes within 15 seconds, or with an exit code other than 0,
+the launcher reads that log and says what it found: a missing DLL (with
+the Winetricks verb that installs it), anti-cheat, a Steam API failure,
+a Vulkan driver error or an unhandled exception. Press that message to
+see the log or to report the problem.
 
 ### Proton builds
 
@@ -218,6 +223,20 @@ This writes the window's picture after a few frames and closes.
 ## Problems
 
 Report problems with this port here, not on the original's tracker.
+
+The launcher keeps its own log in `~/.cache/ofl/ofl.log` (moved to
+`ofl.log.1` past 256 KB). Failed checks are written there before it stops.
+
+**Report a problem**, in About or from a crash message, drafts an issue:
+the system, the game's settings, the end of its log and of the launcher
+log. Your home folder, user name and host name are replaced before you
+see it. The draft is in `~/.cache/ofl/report.md`; **Edit** opens it, and
+the form shows what you saved. It searches this repository's issues for
+ones like it, so you can add to an issue as a comment rather than open
+a new one. Nothing is sent until you press **Send**. With the GitHub CLI
+signed in (`gh auth login`), Send posts it through `gh`. Without it, a
+new issue opens in the browser filled in, and a comment is copied to the
+clipboard and its issue opened for you to paste.
 
 ## Credits
 

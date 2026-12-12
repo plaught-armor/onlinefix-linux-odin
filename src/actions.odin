@@ -23,6 +23,9 @@ Helper_Kind :: enum {
 	Unpack, // unpacks an archive being added, see install.odin
 	Install, // runs an installer being added
 	Steam_Art, // fetches a game's banner and icon, see steam_art.odin
+	Issues, // searches the port's issues for a report, see problems.odin
+	Gh_Check, // asks whether gh is signed in
+	Report_Send, // gh sends a report
 }
 
 // A program started for the user, reaped each frame so none is left a
@@ -74,6 +77,12 @@ helpers_reap :: proc(w: ^Window) {
 			install_done(w, ok)
 		case .Steam_Art:
 			steam_art_done(w, ok)
+		case .Issues:
+			issues_fetched(w, ok)
+		case .Gh_Check:
+			gh_checked(w, ok)
+		case .Report_Send:
+			report_sent(w, ok)
 		}
 	}
 }
@@ -374,6 +383,12 @@ game_remove :: proc(w: ^Window, s: int, files, prefix: bool) -> bool {
 	remove_own_file(w, banner)
 	looks_drop(w)
 	ini_remove_section(w.games, s)
+	switch {
+	case w.crash.section == s:
+		crash_free(&w.crash)
+	case w.crash.section > s:
+		w.crash.section -= 1
+	}
 	w.picked, w.open, w.slide = -1, false, 0
 	if err := ini_save(w.games); err != nil {
 		toast(w, "Games.ini cannot be saved: %v", err)
@@ -401,12 +416,13 @@ prefix_shared :: proc(games: ^Ini, s: int, pfx: string) -> bool {
 	return false
 }
 
-// A debug run's log: ~/.cache/ofl/<game>.log.
-debug_log_path :: proc(w: ^Window, s: int) -> string {
+// A game's log: ~/.cache/ofl/<game>.log for a debug run, and
+// <game>.last.log for the last plain run.
+game_log_path :: proc(w: ^Window, s: int, debug: bool) -> string {
 	dir := path_join({w.paths.home, ".cache/ofl"}, context.temp_allocator)
 	os.make_directory_all(dir)
 	name, _ := strings.replace_all(w.games.sections[s], "/", "_", context.temp_allocator)
-	return path_join({dir, strings.concatenate({name, ".log"}, context.temp_allocator)}, context.temp_allocator)
+	return path_join({dir, strings.concatenate({name, debug ? ".log" : ".last.log"}, context.temp_allocator)}, context.temp_allocator)
 }
 
 // What the open file dialog picks for.

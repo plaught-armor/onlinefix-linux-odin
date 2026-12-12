@@ -30,6 +30,7 @@ Form_Kind :: enum {
 	Remove,
 	Debug,
 	Add,
+	Report, // see problems.odin
 }
 
 Game_Tab :: enum {
@@ -71,6 +72,7 @@ Field_Kind :: enum {
 	Password, // of the archive being added
 	Install_To, // the folder an archive or installer goes in
 	Then_Run, // a second installer, run after the first
+	Report_Title, // see problems.odin
 }
 
 Field :: struct {
@@ -191,7 +193,7 @@ GAME_FLAGS := [?]Game_Flag {
 
 Form :: struct {
 	kind:           Form_Kind,
-	section:        int, // the game of a Game, Remove or Debug form
+	section:        int, // the game of a Game, Remove, Debug or Report form
 	tab:            Game_Tab,
 	launcher_tab:   Launcher_Tab,
 	fields:         [Field_Kind]Field,
@@ -270,6 +272,13 @@ form_open_debug :: proc(w: ^Window, s: int) {
 	}
 }
 
+// A report about the game of section s, or about the launcher when s
+// is -1.
+form_open_report :: proc(w: ^Window, s: int) {
+	form_start(w, .Report, s)
+	report_begin(w, s)
+}
+
 form_open_add :: proc(w: ^Window) {
 	form_start(w, .Add, -1)
 	for k in ([?]Field_Kind{.Proton, .Password, .Then_Run}) {
@@ -313,6 +322,7 @@ FORM_TITLES := [Form_Kind]string {
 	.Remove   = "Remove game",
 	.Debug    = "Debug run",
 	.Add      = "Adding a new game",
+	.Report   = "Report a problem",
 }
 
 // The open form's size in logical pixels, as the original's windows.
@@ -330,6 +340,8 @@ form_size :: proc(w: ^Window) -> [2]f32 {
 		return {400, 168}
 	case .Add:
 		return w.adding.source == .Folder ? {416, 392} : {656, 392}
+	case .Report:
+		return {640, 440}
 	}
 	return {}
 }
@@ -341,7 +353,7 @@ forms :: proc(w: ^Window, live: bool) {
 	if f.kind == .None {
 		return
 	}
-	if f.section >= len(w.games.sections) || (f.kind != .Launcher && f.kind != .Add && f.section < 0) {
+	if f.section >= len(w.games.sections) || (f.kind != .Launcher && f.kind != .Add && f.kind != .Report && f.section < 0) {
 		f.kind = .None
 		return
 	}
@@ -379,6 +391,8 @@ forms :: proc(w: ^Window, live: bool) {
 		form_debug(w)
 	case .Add:
 		form_add(w)
+	case .Report:
+		form_report(w)
 	}
 	mu.pop_clip_rect(ctx)
 	// Not live in the frame it opened: the press that opened it would
@@ -392,7 +406,7 @@ forms :: proc(w: ^Window, live: bool) {
 form_close :: proc(w: ^Window) {
 	f := &w.form
 	switch f.kind {
-	case .None, .Remove, .Debug, .Add:
+	case .None, .Remove, .Debug, .Add, .Report:
 	case .Game:
 		if !form_game_save(w) {
 			return
@@ -681,6 +695,10 @@ form_about :: proc(w: ^Window) {
 	write(w, .Small, tr(ABOUT), fat(w, 0, 224, 656, 18), DIM_TEXT, .Center)
 	if icon_button(w, "github", fat(w, 312, 252, 32, 32), .Github, 20, {FORM_BG, LIST_HOVER}, px(w, 16)) {
 		open_link(w, PORT_PAGE)
+	}
+	if form_button(w, "report", fat(w, 248, 300, 160, 32), tr("Report a problem"), .Regular, FLAT_COLORS) {
+		form_launcher_save(w)
+		form_open_report(w, -1)
 	}
 }
 

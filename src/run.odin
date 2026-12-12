@@ -22,7 +22,8 @@ Running :: struct {
 	started: time.Time,
 	prefix:  string, // for wineserver -k
 	wine_dir: string, // the Proton build's files/bin
-	log:     string, // a debug run's log file; empty for a plain run
+	log:     string, // the game's output; empty for the command line's runs
+	debug:   bool, // a debug run, whose log opens when it ends
 	settle:  Maybe(os.Process), // wineserver -w, once the game has ended
 	ended:   bool, // the game's process has ended and its time is counted
 	exit_code: int, // the game's process's, once it has ended
@@ -98,10 +99,11 @@ steam_start :: proc(steam: string) -> bool {
 	return true
 }
 
-// Starts the game of section; the plan's paths are checked first. A
-// debug run sets WINEDEBUG to debug and writes the game's output to log.
+// Starts the game of section; the plan's paths are checked first. The
+// game's output goes to log when one is given, else to the terminal. A
+// debug run sets WINEDEBUG to debug and needs a log.
 game_start :: proc(games: ^Ini, section: int, paths: Paths, installed: []string, debug := "", log := "") -> (r: Running, e: Start_Error) {
-	assert((debug == "") == (log == ""))
+	assert(debug == "" || log != "")
 	g := game_read(games, section)
 	g.debug = debug
 	if !os.is_file(g.executable) {
@@ -151,6 +153,7 @@ game_start :: proc(games: ^Ini, section: int, paths: Paths, installed: []string,
 		prefix   = prefix,
 		wine_dir = path_join({pdir, "files/bin"}),
 		log      = strings.clone(log),
+		debug    = debug != "",
 	}
 	return r, .None
 }

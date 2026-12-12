@@ -2,6 +2,7 @@ package ofl
 
 import "core:path/filepath"
 import "core:strconv"
+import "core:strings"
 import "core:time"
 import mu "vendor:microui"
 
@@ -108,6 +109,9 @@ ui :: proc(w: ^Window) {
 	// The press that opens a form must not reach the form too: a press
 	// outside a form closes it.
 	form_was := w.form.kind
+	if ui_toast_press(w, live) {
+		live = false
+	}
 	ui_escape(w, live)
 	step := w.dt / SLIDE_TIME
 	w.slide = clamp(w.slide + (w.open ? step : -step), 0, 1)
@@ -467,19 +471,71 @@ ui_menu :: proc(w: ^Window, live: bool) {
 	}
 }
 
+TOAST_LINES_MOST :: 3
+
+// The toast's lines, cut at spaces to fit the window, and its box.
+@(private = "file")
+toast_layout :: proc(w: ^Window) -> (lines: [TOAST_LINES_MOST]string, n: int, r: mu.Rect) {
+	text := toast_text(w)
+	most := w.size.x - px(w, 64)
+	wide := i32(0)
+	for text != "" && n < TOAST_LINES_MOST {
+		cut := len(text)
+		if n < TOAST_LINES_MOST - 1 {
+			for cut > 0 && text_wide(w, .Regular, text[:cut]) > most {
+				space := strings.last_index_byte(text[:cut], ' ')
+				if space <= 0 {
+					break
+				}
+				cut = space
+			}
+		}
+		lines[n] = text[:cut]
+		wide = max(wide, text_wide(w, .Regular, lines[n]))
+		n += 1
+		text = strings.trim_left(text[cut:], " ")
+	}
+	line := text_high(w, .Regular) + px(w, 4)
+	box_wide := min(wide + px(w, 32), w.size.x - px(w, 32))
+	high := i32(n) * line + px(w, 18)
+	r = {(w.size.x - box_wide) / 2, w.size.y - px(w, BAR_HIGH) - high - px(w, 8), box_wide, high}
+	return
+}
+
+@(private = "file")
+toast_shown :: proc(w: ^Window) -> bool {
+	return w.toast_len > 0 && time.diff(time.now(), w.toast_until) > 0
+}
+
+// A press on a toast that tells of a crash opens its report. True when
+// the press was taken.
+@(private = "file")
+ui_toast_press :: proc(w: ^Window, live: bool) -> bool {
+	if !live || !w.toast_report || !toast_shown(w) || w.ui.mouse_pressed_bits != {.LEFT} {
+		return false
+	}
+	_, _, r := toast_layout(w)
+	if !mu.rect_overlaps_vec2(r, w.ui.mouse_pos) || !crash_of(w, w.crash.section) || w.crash.section >= len(w.games.sections) {
+		return false
+	}
+	w.toast_until = time.now()
+	form_open_report(w, w.crash.section)
+	return true
+}
+
 @(private = "file")
 ui_toast :: proc(w: ^Window) {
-	if w.toast_len == 0 || time.diff(time.now(), w.toast_until) <= 0 {
+	if !toast_shown(w) {
 		return
 	}
-	text := toast_text(w)
-	wide := min(text_wide(w, .Regular, text) + px(w, 32), w.size.x - px(w, 32))
-	high := px(w, 36)
-	r := mu.Rect{(w.size.x - wide) / 2, w.size.y - px(w, BAR_HIGH) - high - px(w, 8), wide, high}
-	fill(w, mu.expand_rect(r, 1), MENU_BORDER, px(w, 7) + 1)
+	lines, n, r := toast_layout(w)
+	fill(w, mu.expand_rect(r, 1), w.toast_report ? ACCENT : MENU_BORDER, px(w, 7) + 1)
 	fill(w, r, MENU_BG, px(w, 7))
 	mu.push_clip_rect(w.ui, r)
-	write(w, .Regular, text, {r.x + px(w, 16), r.y, r.w - px(w, 32), r.h}, MENU_TEXT, .Center)
+	line := text_high(w, .Regular) + px(w, 4)
+	for l, i in lines[:n] {
+		write(w, .Regular, l, {r.x + px(w, 16), r.y + px(w, 9) + i32(i) * line, r.w - px(w, 32), line}, MENU_TEXT, .Center)
+	}
 	mu.pop_clip_rect(w.ui)
 }
 
@@ -552,7 +608,7 @@ window_play :: proc(w: ^Window, s: int, debug: string) {
 		toast(w, "Waiting for Steam to sign in...")
 		return
 	}
-	log := debug != "" ? debug_log_path(w, s) : ""
+	log := game_log_path(w, s, debug != "")
 	r, e := game_start(w.games, s, w.paths, w.installed, debug, log)
 	if e != .None {
 		toast(w, "%s", tr(START_ERROR_TEXT[e]))
@@ -597,7 +653,7 @@ window_watch :: proc(w: ^Window) {
 		window_exit_told(w, r)
 	}
 	if r.ended && game_settled(r) {
-		if r.log != "" {
+		if r.debug {
 			toast(w, "The debug log is %s.", r.log)
 			open_path(w, r.log)
 		}
@@ -606,20 +662,15 @@ window_watch :: proc(w: ^Window) {
 	}
 }
 
-// Tells when a game that ended by itself likely failed, and how to see
-// why. A debug run is not told: its log opens instead.
+// Tells when a game that ended by itself likely failed, and why when its
+// log shows it. A debug run is not told: its log opens instead.
 @(private = "file")
 window_exit_told :: proc(w: ^Window, r: ^Running) {
 	ran := time.since(r.started)
-	if r.log != "" || !exit_unusual(ran, r.exit_code, r.stopped) {
+	if r.debug || r.log == "" || !exit_unusual(ran, r.exit_code, r.stopped) {
 		return
 	}
-	name := w.games.sections[r.section]
-	if ran < QUICK_EXIT {
-		toast(w, "%s closed %d s after it started. A Debug run from its menu writes a log of why.", name, int(time.duration_seconds(ran)))
-	} else {
-		toast(w, "%s closed with exit code %d. A Debug run from its menu writes a log of why.", name, r.exit_code)
-	}
+	crash_told(w, r, ran)
 }
 
 window_count :: proc(w: ^Window, r: ^Running) {

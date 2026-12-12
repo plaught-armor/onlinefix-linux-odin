@@ -14,7 +14,9 @@ import sdl "vendor:sdl3"
 // game's menu; "game", "launcher", "remove" and "debug" open that form ("protons"
 // the launcher form's Proton tab) over it, and OFL_SHOT_TAB=<n> the
 // form's tab, counted from 0; "playing" marks the first game as running,
-// with its menu closed.
+// with its menu closed; "report" opens the Report form, "crash" tells
+// the first game closed for want of a DLL and "crash_report" opens its
+// report.
 
 SHOT_FRAMES :: 40 // enough for the game menu to finish sliding in
 
@@ -48,6 +50,17 @@ shot_begin :: proc(w: ^Window) {
 		}
 		return
 	}
+	if show == "crash" || show == "crash_report" {
+		// The first game closed at once for want of a DLL, as its log says.
+		log := game_log_path(w, 0, false)
+		_ = os.write_entire_file(log, transmute([]u8)string("0024:err:module:import_dll Library MSVCP140.dll (which is needed by L\"C:\\\\game.exe\") not found\n"))
+		r := Running{section = 0, started = time.now(), log = log, exit_code = 1}
+		crash_told(w, &r, 2 * time.Second)
+		if show == "crash_report" {
+			form_open_report(w, 0)
+		}
+		return
+	}
 	w.picked, w.open = 0, true
 	switch show {
 	case "game":
@@ -67,6 +80,8 @@ shot_begin :: proc(w: ^Window) {
 		form_open_remove(w, 0)
 	case "debug":
 		form_open_debug(w, 0)
+	case "report":
+		form_open_report(w, -1)
 	}
 	tab_text, _ := os.lookup_env("OFL_SHOT_TAB", context.temp_allocator)
 	if tab, ok := strconv.parse_int(tab_text); ok {
