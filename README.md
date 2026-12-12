@@ -208,10 +208,25 @@ This writes the window's picture after a few frames and closes.
 | (empty) | the game list |
 | `panel` | the first game's menu |
 | `game`, `launcher`, `remove`, `debug` | that form |
-| `protons`, `flags` | the launcher form's Proton or Launcher tab |
+| `protons`, `flags`, `about` | the launcher form's Proton, Launcher or About tab |
 | `playing` | the first game's card marked as playing |
 
 `OFL_SHOT_ADD=<folder>` opens the add form for that folder instead.
+
+## Problems
+
+Report problems with this port here, not on the original's tracker. The
+window's Support button links to the original author's donation page.
+
+## Credits
+
+- [onlinefix-linux](https://github.com/ZzEdovec/onlinefix-linux) by
+  queinu project: the original launcher, whose behaviour, look and
+  images (`assets/img`) this port follows.
+- [SDL3](https://libsdl.org) (zlib), bundled in the AppImage.
+- microui and stb, through Odin's vendor library (MIT / public domain).
+- [Newtonsoft.Json](https://www.newtonsoft.com/json) (MIT,
+  `assets/newtonsoft`).
 
 ## License
 

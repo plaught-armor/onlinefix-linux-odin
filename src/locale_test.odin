@@ -58,7 +58,7 @@ locale_tables_covered :: proc(t: ^testing.T) {
 	for f in LAUNCHER_FLAGS {append(&tables, f.label)}
 	for f in GAME_FLAGS {append(&tables, f.label)}
 	for tile in TILES {append(&tables, tile.label)}
-	append(&tables, ABOUT)
+	append(&tables, ABOUT, ORIGINAL_BY)
 	for en in tables {
 		testing.expectf(t, same_text(en) || tr(en) != en, "no Russian for %q", en)
 	}

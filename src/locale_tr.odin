@@ -77,9 +77,10 @@ TR_TEXTS := [?][2]string {
 	{"Other", "Diğer"},
 	{"An empty folder is the launcher's default.", "Boş bırakılan klasör başlatıcının varsayılanıdır."},
 	{
-		"OnlineFix Linux Launcher, ported to Odin with microui and SDL3.",
-		"OnlineFix Linux Launcher, перенесённый на Odin с microui и SDL3.",
+		"Unofficial port to Odin with microui and SDL3.",
+		"microui ve SDL3 ile Odin'e resmî olmayan port.",
 	},
+	{"Original by queinu project", "Orijinali: queinu project"},
 	{"Save", "Kaydet"},
 	{"Cancel", "İptal"},
 	{"Add", "Ekle"},

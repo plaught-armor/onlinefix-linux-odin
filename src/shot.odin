@@ -54,6 +54,9 @@ shot_begin :: proc(w: ^Window) {
 		form_open_game(w, 0)
 	case "launcher":
 		form_open_launcher(w)
+	case "about":
+		form_open_launcher(w)
+		w.form.launcher_tab = .About
 	case "flags":
 		form_open_launcher(w)
 		w.form.launcher_tab = .Launcher

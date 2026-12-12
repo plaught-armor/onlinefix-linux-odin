@@ -75,9 +75,10 @@ RU_TEXTS := [?][2]string {
 	{"Other", "Другое"},
 	{"An empty folder is the launcher's default.", "Пустая папка — папка лаунчера по умолчанию."},
 	{
-		"OnlineFix Linux Launcher, ported to Odin with microui and SDL3.",
-		"OnlineFix Linux Launcher, перенесённый на Odin с microui и SDL3.",
+		"Unofficial port to Odin with microui and SDL3.",
+		"Неофициальный порт на Odin с microui и SDL3.",
 	},
+	{"Original by queinu project", "Оригинал: queinu project"},
 	{"Save", "Сохранить"},
 	{"Cancel", "Отмена"},
 	{"Add", "Добавить"},

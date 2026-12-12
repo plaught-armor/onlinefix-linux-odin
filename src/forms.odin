@@ -18,8 +18,9 @@ import sdl "vendor:sdl3"
 FIELD_MOST :: 2048 // bytes one text box holds
 FORM_DIM :: mu.Color{0, 0, 0, 0x90} // over the main window while a form shows
 DEBUG_DEFAULT :: "+err,+warn,+seh"
-ABOUT :: "OnlineFix Linux Launcher, ported to Odin with microui and SDL3."
-ORIGINAL_PAGE :: "https://github.com/ZzEdovec/onlinefix-linux"
+ABOUT :: "Unofficial port to Odin with microui and SDL3."
+ORIGINAL_BY :: "Original by queinu project"
+PORT_PAGE :: "https://github.com/plaught-armor/onlinefix-linux-odin" // its README links the original
 PROTONS_NOTE :: "(you can also install your own Proton builds in the directory selected in the «Paths» tab)"
 
 Form_Kind :: enum {
@@ -676,10 +677,10 @@ proton_row :: proc(w: ^Window, row: mu.Rect, name: string, pic: Picture, colors:
 form_about :: proc(w: ^Window) {
 	picture(w, w.pics[.Logo].tex, fat(w, 288, 80, 80, 80))
 	write(w, .Title, "OnlineFix Linux Launcher", fat(w, 0, 172, 656, 26), WHITE, .Center)
-	write(w, .Regular, "queinu project", fat(w, 0, 200, 656, 18), MENU_TEXT, .Center)
+	write(w, .Regular, tr(ORIGINAL_BY), fat(w, 0, 200, 656, 18), MENU_TEXT, .Center)
 	write(w, .Small, tr(ABOUT), fat(w, 0, 224, 656, 18), DIM_TEXT, .Center)
 	if icon_button(w, "github", fat(w, 312, 252, 32, 32), .Github, 20, {FORM_BG, LIST_HOVER}, px(w, 16)) {
-		open_link(w, ORIGINAL_PAGE)
+		open_link(w, PORT_PAGE)
 	}
 }
 
