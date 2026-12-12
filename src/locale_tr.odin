@@ -9,7 +9,6 @@ TR_TEXTS := [?][2]string {
 	// The main window.
 	{"Add a game", "Oyun ekle"},
 	{"Add game", "Oyun ekle"},
-	{"Support", "Destek ol"},
 	{"Settings", "Ayarlar"},
 	{"Play", "Oyna"},
 	{"Wait", "Bekle"},

@@ -12,7 +12,6 @@ import sdl "vendor:sdl3"
 // What the game menu's buttons do: links, Wine's tools in the game's
 // prefix, desktop shortcuts, removing a game and the file dialog.
 
-SUPPORT_URL :: "https://www.donationalerts.com/r/queinu" // the original's Support link
 DIALOG_PATH_MOST :: 4096
 
 // What is done when a helper ends.

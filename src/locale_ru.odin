@@ -7,7 +7,6 @@ RU_TEXTS := [?][2]string {
 	// The main window.
 	{"Add a game", "Добавьте игру"},
 	{"Add game", "Добавить игру"},
-	{"Support", "Поддержать"},
 	{"Settings", "Настройки"},
 	{"Play", "Играть"},
 	{"Wait", "Подождите"},

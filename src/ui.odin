@@ -297,7 +297,7 @@ pill :: proc(w: ^Window, key, label: string, pic: Picture, r: mu.Rect, sides: Si
 	return pressed
 }
 
-// Support and Settings at the bottom left, Add game at the bottom right.
+// Settings at the bottom left, Add game at the bottom right.
 @(private = "file")
 ui_bottom :: proc(w: ^Window, live: bool) {
 	alpha := 1 - w.slide
@@ -305,13 +305,9 @@ ui_bottom :: proc(w: ^Window, live: bool) {
 		return
 	}
 	y := w.size.y - px(w, 16 + 48)
-	support := mu.Rect{px(w, 16), y, px(w, 136), px(w, 48)}
-	settings := mu.Rect{support.x + support.w + px(w, 1), y, support.w, support.h}
+	settings := mu.Rect{px(w, 16), y, px(w, 136), px(w, 48)}
 	add := mu.Rect{w.size.x - px(w, 16 + 144), y, px(w, 144), px(w, 48)}
-	if pill(w, "support", "Support", .Donate, support, .Left, {PILL, PILL_HOVER}, live, alpha) {
-		open_link(w, SUPPORT_URL)
-	}
-	if pill(w, "settings", "Settings", .Settings_Big, settings, .Right, {PILL, PILL_HOVER}, live, alpha, true) {
+	if pill(w, "settings", "Settings", .Settings_Big, settings, .All, {PILL, PILL_HOVER}, live, alpha, true) {
 		form_open_launcher(w)
 	}
 	if pill(w, "add", "Add game", .Add, add, .All, {ACCENT, ACCENT_HOVER}, live, alpha) {

@@ -215,8 +215,7 @@ This writes the window's picture after a few frames and closes.
 
 ## Problems
 
-Report problems with this port here, not on the original's tracker. The
-window's Support button links to the original author's donation page.
+Report problems with this port here, not on the original's tracker.
 
 ## Credits
 
