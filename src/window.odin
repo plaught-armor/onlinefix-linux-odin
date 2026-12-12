@@ -234,6 +234,10 @@ window_event :: proc(w: ^Window, e: ^sdl.Event) -> (quit: bool) {
 		}
 	case .TEXT_INPUT:
 		mu.input_text(w.ui, string(e.text.text))
+	case .DROP_FILE:
+		if e.drop.data != nil {
+			add_dropped(w, string(e.drop.data))
+		}
 	case .MOUSE_MOTION:
 		mu.input_mouse_move(w.ui, i32(e.motion.x), i32(e.motion.y))
 	case .MOUSE_WHEEL:

@@ -283,4 +283,7 @@ RU_TEXTS := [?][2]string {
 	{"%s has no OnlineFix crack in its folder: apply a Fix Repair archive from its Folders menu.", "В папке %s нет кряка OnlineFix: примените архив Fix Repair из меню «Папки» игры."},
 	{"%s's crack lacks %s: apply a Fix Repair archive from its Folders menu.", "В кряке %s нет %s: примените архив Fix Repair из меню «Папки» игры."},
 	{"%s's crack was undone, likely by an update (%s is the original again): apply a Fix Repair archive from its Folders menu.", "Кряк %s отменён, вероятно обновлением (%s снова оригинальный): примените архив Fix Repair из меню «Папки» игры."},
+	// Dropping a game on the window.
+	{"Close the open form first.", "Сначала закройте открытую форму."},
+	{"%s is already in the list from this folder.", "%s уже есть в списке из этой папки."},
 }

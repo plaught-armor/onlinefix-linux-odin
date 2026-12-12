@@ -376,6 +376,24 @@ text_wide :: proc(w: ^Window, f: Face, s: string) -> i32 {
 	return letters_width(font_of(w, f), s)
 }
 
+// The end of s that fits in wide, after "…" when the start was cut: a
+// long path keeps its last folders, which tell it apart.
+text_tail :: proc(w: ^Window, f: Face, s: string, wide: i32) -> string {
+	if text_wide(w, f, s) <= wide {
+		return s
+	}
+	rest := s
+	for len(rest) > 0 {
+		_, n := utf8.decode_rune_in_string(rest)
+		rest = rest[n:]
+		shown := strings.concatenate({"…", rest}, context.temp_allocator)
+		if text_wide(w, f, shown) <= wide {
+			return shown
+		}
+	}
+	return ""
+}
+
 text_high :: proc(w: ^Window, f: Face) -> i32 {
 	return letters_height(font_of(w, f))
 }

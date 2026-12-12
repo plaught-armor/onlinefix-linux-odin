@@ -285,4 +285,7 @@ TR_TEXTS := [?][2]string {
 	{"%s has no OnlineFix crack in its folder: apply a Fix Repair archive from its Folders menu.", "%s klasöründe OnlineFix crack’i yok: oyunun Klasörler menüsünden bir Fix Repair arşivi uygulayın."},
 	{"%s's crack lacks %s: apply a Fix Repair archive from its Folders menu.", "%s crack’inde %s eksik: oyunun Klasörler menüsünden bir Fix Repair arşivi uygulayın."},
 	{"%s's crack was undone, likely by an update (%s is the original again): apply a Fix Repair archive from its Folders menu.", "%s crack’i büyük olasılıkla bir güncellemeyle geri alındı (%s yine orijinali): oyunun Klasörler menüsünden bir Fix Repair arşivi uygulayın."},
+	// Dropping a game on the window.
+	{"Close the open form first.", "Önce açık formu kapatın."},
+	{"%s is already in the list from this folder.", "%s bu klasörden zaten listede."},
 }

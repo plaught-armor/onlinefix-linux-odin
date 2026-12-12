@@ -51,7 +51,9 @@ Requirements:
 
 "Add game" asks for the game's folder and lists the programs in it.
 Installers, redistributables and crash reporters are skipped; prefixes
-and links are never walked into.
+and links are never walked into. A folder, program or archive can also
+be dropped on the window; a dropped file is the one picked. When a game
+from that folder is in the list already, a toast says so.
 
 It reads the OnlineFix files beside the program:
 

@@ -35,7 +35,7 @@ shot_begin :: proc(w: ^Window) {
 	}
 	w.shot.path = path
 	if folder, _ := os.lookup_env("OFL_SHOT_ADD", context.temp_allocator); folder != "" {
-		add_begin(w, folder)
+		add_dropped(w, folder)
 		return
 	}
 	show, _ := os.lookup_env("OFL_SHOT_SHOW", context.temp_allocator)

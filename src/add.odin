@@ -462,6 +462,10 @@ Adding :: struct {
 	search:    ^thread.Thread, // the search of folder, until add_watch takes it
 	searched:  bool, // set by the search's thread once scan is filled
 	pending:   bool, // searched or being searched; add_watch has not taken it
+	// The program or archive dropped, picked when found; not in the
+	// arena, which the search's thread has.
+	prefer:     [DIALOG_PATH_MOST]u8,
+	prefer_len: int,
 }
 
 // While the search's thread runs it alone uses the arena, folder and
@@ -529,6 +533,24 @@ add_begin :: proc(w: ^Window, folder: string) {
 	add_watch(w)
 }
 
+// A folder, program or archive dropped on the window: its folder is
+// searched as one picked with Add game is, and a file dropped is the
+// pick when the search finds it.
+add_dropped :: proc(w: ^Window, path: string) {
+	if w.form.kind != .None {
+		toast(w, "Close the open form first.")
+		return
+	}
+	if os.is_dir(path) {
+		add_begin(w, path)
+		return
+	}
+	add_begin(w, filepath.dir(path))
+	if a := &w.adding; a.pending && len(path) <= len(a.prefer) {
+		a.prefer_len = copy(a.prefer[:], path)
+	}
+}
+
 // Each frame: once the folder's search ends, the Add form opens with
 // what it found.
 add_watch :: proc(w: ^Window) {
@@ -551,8 +573,22 @@ add_watch :: proc(w: ^Window) {
 	if a.scan.cut {
 		toast(w, "The folder is large; only part of it was searched.")
 	}
+	pick := program_auto(a.scan.programs[:])
+	prefer := string(a.prefer[:a.prefer_len])
+	if i, found := slice.linear_search(a.scan.programs[:], prefer); found && prefer != "" {
+		pick = i
+	}
 	form_open_add(w)
-	add_pick(w, program_auto(a.scan.programs[:]))
+	add_pick(w, pick)
+	// A game added before from this folder is named, so it is not added
+	// twice by mistake; adding it again stays allowed.
+	for name, s in w.games.sections {
+		exe, _ := ini_get(w.games, s, "executable")
+		if exe != "" && strings.has_prefix(exe, a.folder) && (len(exe) == len(a.folder) || exe[len(a.folder)] == '/') {
+			toast(w, "%s is already in the list from this folder.", name)
+			break
+		}
+	}
 }
 
 // Chooses the program, and with it the name, prefix and install folder

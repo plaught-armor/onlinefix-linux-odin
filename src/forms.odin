@@ -888,7 +888,8 @@ form_add :: proc(w: ^Window) {
 	a := &w.adding
 	wide := f.size.x
 	write(w, .Title, tr(FORM_TITLES[.Add]), fat(w, 0, 16, wide, 26), WHITE, .Center)
-	write(w, .Small, a.folder, fat(w, 16, 44, wide - 32, 18), DIM_TEXT, .Center)
+	shown := fat(w, 16, 44, wide - 32, 18)
+	write(w, .Small, text_tail(w, .Small, a.folder, shown.w), shown, DIM_TEXT, .Center)
 	x: f32 = a.source == .Folder ? 58 : 24
 	entry_row(w, box_row(w, x, 72, 300, 0, 4), "Name", &f.fields[.Name])
 	add_name_follow(w)
