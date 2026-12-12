@@ -147,31 +147,37 @@ window_begin :: proc(w: ^Window) {
 	w.ui = new(mu.Context)
 	mu.init(w.ui)
 	w.ui.text_width, w.ui.text_height = letters_width, letters_height
-	faces_bake(w)
 	style_dark(w)
 	w.picked = -1
 }
 
-// Bakes every face at the display's scale. A face whose font cannot be
-// read keeps microui's own letters. The font files are only needed
-// while baking, so they are read into the frame's memory.
-@(private = "file")
-faces_bake :: proc(w: ^Window) {
-	regular := font_read(FONT_PLACES[:], context.temp_allocator)
-	bold := font_read(BOLD_PLACES[:], context.temp_allocator)
-	pixels := make([]u8, LETTERS_SIDE_MOST * LETTERS_SIDE_MOST, context.temp_allocator)
-	for &l, f in w.faces {
-		l.data = bold if FACE_BOLD[f] && bold != nil else regular
-		if l.data == nil {
-			continue
-		}
-		defer l.data = nil
-		size := clamp(i32(FACE_EM[f] * EM_TO_LINE * w.scale + 0.5), LETTERS_LEAST, LETTERS_MOST)
-		for side in ([?]i32{LETTERS_SIDE, LETTERS_SIDE_MOST}) {
-			if letters_bake(&l, size, pixels, side) {
-				l.tex = texture_alpha(w.renderer, pixels[:side * l.high], side, l.high)
-				break
-			}
+// Bakes a face at the display's scale, the first time it is written
+// in: most starts never show the big faces. A face whose font cannot be
+// read keeps microui's own letters, and is not tried again. The font
+// file is only needed while baking, so it is read into the frame's
+// memory.
+face_bake :: proc(w: ^Window, f: Face) {
+	l := &w.faces[f]
+	if l.tried {
+		return
+	}
+	l.tried = true
+	if FACE_BOLD[f] {
+		l.data = font_read(BOLD_PLACES[:], context.temp_allocator)
+	}
+	if l.data == nil {
+		l.data = font_read(FONT_PLACES[:], context.temp_allocator)
+	}
+	if l.data == nil {
+		return
+	}
+	defer l.data = nil
+	size := clamp(i32(FACE_EM[f] * EM_TO_LINE * w.scale + 0.5), LETTERS_LEAST, LETTERS_MOST)
+	for side in ([?]i32{LETTERS_SIDE, LETTERS_SIDE_MOST}) {
+		pixels := make([]u8, side * side, context.temp_allocator)
+		if letters_bake(l, size, pixels, side) {
+			l.tex = texture_alpha(w.renderer, pixels[:side * l.high], side, l.high)
+			return
 		}
 	}
 }

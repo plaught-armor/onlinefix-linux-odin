@@ -43,6 +43,7 @@ Letters :: struct {
 	high:  i32, // its rows the letters use, from the top: the rest stays out of the texture
 	chars: [LETTER_COUNT]stbtt.packedchar,
 	tex:   ^sdl.Texture, // the baked letters as the window draws them
+	tried: bool, // baked, or found it cannot be: face_bake does not try again
 }
 
 // The faces the window writes in, as the original launcher's styles name

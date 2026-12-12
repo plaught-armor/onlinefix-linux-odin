@@ -427,6 +427,7 @@ Align :: enum {
 }
 
 font_of :: proc(w: ^Window, f: Face) -> mu.Font {
+	face_bake(w, f)
 	l := &w.faces[f]
 	return l.tex != nil ? mu.Font(l) : nil
 }
