@@ -6,6 +6,8 @@ import "core:os"
 import "core:path/filepath"
 import "core:slice"
 import "core:strings"
+import "core:sync"
+import "core:thread"
 import "core:time"
 import "core:mem/virtual"
 
@@ -457,24 +459,91 @@ Adding :: struct {
 	clean:     bool, // remove the archive or installer once the game is added
 	clean_dir: string, // the installer's folder, removed once the game is added
 	unpack:    Unpack, // see install.odin
+	search:    ^thread.Thread, // the search of folder, until add_watch takes it
+	searched:  bool, // set by the search's thread once scan is filled
+	pending:   bool, // searched or being searched; add_watch has not taken it
 }
 
+// While the search's thread runs it alone uses the arena, folder and
+// scan; this waits for it first.
 adding_clear :: proc(a: ^Adding) {
+	add_search_join(a)
 	virtual.arena_destroy(&a.arena)
 	a^ = {}
 }
 
-// Searches the folder the user picked and opens the Add form.
+// Starts searching folder on a thread of its own, so a slow or large
+// folder does not stop the window from drawing. Without a thread the
+// search runs here, and is done on return.
+add_search_start :: proc(a: ^Adding, folder: string) {
+	adding_clear(a)
+	a.folder = strings.clone(folder, virtual.arena_allocator(&a.arena))
+	a.pending = true
+	a.search = thread.create_and_start_with_poly_data(a, add_search)
+	if a.search == nil {
+		add_search(a)
+	}
+}
+
+@(private = "file")
+add_search :: proc(a: ^Adding) {
+	a.scan = scan_folder(a.folder, virtual.arena_allocator(&a.arena))
+	sync.atomic_store(&a.searched, true)
+}
+
+// True once the search has ended, its thread then freed.
+add_search_done :: proc(a: ^Adding) -> bool {
+	if !sync.atomic_load(&a.searched) {
+		return false
+	}
+	add_search_join(a)
+	return true
+}
+
+@(private = "file")
+add_search_join :: proc(a: ^Adding) {
+	if a.search != nil {
+		thread.join(a.search)
+		thread.destroy(a.search)
+		a.search = nil
+	}
+}
+
+
+@(private = "file")
+SEARCHING :: "Searching the folder..."
+
+// Starts searching the folder the user picked; add_watch opens the Add
+// form once the search ends.
 add_begin :: proc(w: ^Window, folder: string) {
 	a := &w.adding
 	if a.unpack.busy {
 		toast(w, "Wait until the game being unpacked or installed is added.")
 		return
 	}
-	adding_clear(a)
-	alloc := virtual.arena_allocator(&a.arena)
-	a.folder = strings.clone(folder, alloc)
-	a.scan = scan_folder(a.folder, alloc)
+	if a.pending {
+		toast(w, "A folder is being searched; wait until it is done.")
+		return
+	}
+	add_search_start(a, folder)
+	add_watch(w)
+}
+
+// Each frame: once the folder's search ends, the Add form opens with
+// what it found.
+add_watch :: proc(w: ^Window) {
+	a := &w.adding
+	if !a.pending {
+		return
+	}
+	if !add_search_done(a) {
+		toast_quiet(w, SEARCHING)
+		return
+	}
+	a.pending = false
+	if toast_text(w) == tr(SEARCHING) {
+		w.toast_until = time.now()
+	}
 	if len(a.scan.programs) == 0 {
 		toast(w, "No program that starts a game was found in that folder.")
 		return

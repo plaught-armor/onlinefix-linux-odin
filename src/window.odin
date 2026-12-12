@@ -61,6 +61,7 @@ Window :: struct {
 	form:        Form,
 	act:         Act_Kind,
 	running:     Maybe(Running),
+	stopping:    Maybe(Stopping), // Close's wineserver -k, see run.odin
 	steam:       Maybe(Steam_Wait),
 	helpers:     [dynamic]Helper,
 	dialog:      Dialog,
@@ -346,6 +347,7 @@ window_frame :: proc(w: ^Window) -> (quit: bool) {
 	draw(w)
 	window_act(w)
 	window_watch(w)
+	add_watch(w)
 	helpers_reap(w)
 	proton_get_watch(w)
 	window_typing(w)

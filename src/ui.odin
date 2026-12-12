@@ -318,7 +318,7 @@ ui_bottom :: proc(w: ^Window, live: bool) {
 // True while the game's Wine processes are ending after it closed, or
 // while Steam is starting for it: the original shows Wait then.
 game_waiting :: proc(w: ^Window, s: int) -> bool {
-	if r, on := w.running.?; on && r.section == s && r.ended {
+	if r, on := w.running.?; on && r.section == s && (r.ended || w.stopping != nil) {
 		return true
 	}
 	st, waiting := w.steam.?
@@ -519,8 +519,10 @@ window_act :: proc(w: ^Window) {
 	case .Debug:
 		window_play(w, w.picked, field_text(&w.form.fields[.Debug]))
 	case .Stop:
-		if r, on := &w.running.?; on {
-			if !game_stop(r) {
+		if r, on := &w.running.?; on && w.stopping == nil {
+			if st, ok := game_stop_start(r); ok {
+				w.stopping = st
+			} else {
 				toast(w, "wineserver -k failed; the game may still run.")
 			}
 		}
@@ -542,8 +544,8 @@ window_play :: proc(w: ^Window, s: int, debug: string) {
 	no_steam := settings >= 0 && ini_bool(w.launcher, settings, "noSteamRequest")
 	if !no_steam && !steam_running() {
 		before := steam_signed_in_at(w.paths.steam)
-		if !steam_start() {
-			toast(w, "Steam could not be started; is it installed (not as a Flatpak)?")
+		if !steam_start(w.paths.steam) {
+			toast(w, "Steam could not be started; is it installed?")
 			return
 		}
 		w.steam = Steam_Wait{s, before, time.now()}
@@ -563,9 +565,17 @@ window_play :: proc(w: ^Window, s: int, debug: string) {
 	}
 }
 
-// Each frame: Steam signing in, the running game ending, then its Wine
-// processes ending.
+// Each frame: Steam signing in, Close ending the game, the running game
+// ending, then its Wine processes ending.
 window_watch :: proc(w: ^Window) {
+	if st, on := w.stopping.?; on {
+		if ended, ok := stop_ended(st); ended {
+			w.stopping = nil
+			if !ok {
+				toast(w, "wineserver -k failed; the game may still run.")
+			}
+		}
+	}
 	if st, on := w.steam.?; on {
 		switch {
 		case steam_signed_in_at(w.paths.steam) != st.before:
@@ -584,6 +594,7 @@ window_watch :: proc(w: ^Window) {
 		window_count(w, r)
 		r.ended = true
 		game_settle_start(r)
+		window_exit_told(w, r)
 	}
 	if r.ended && game_settled(r) {
 		if r.log != "" {
@@ -592,6 +603,22 @@ window_watch :: proc(w: ^Window) {
 		}
 		running_free(r)
 		w.running = nil
+	}
+}
+
+// Tells when a game that ended by itself likely failed, and how to see
+// why. A debug run is not told: its log opens instead.
+@(private = "file")
+window_exit_told :: proc(w: ^Window, r: ^Running) {
+	ran := time.since(r.started)
+	if r.log != "" || !exit_unusual(ran, r.exit_code, r.stopped) {
+		return
+	}
+	name := w.games.sections[r.section]
+	if ran < QUICK_EXIT {
+		toast(w, "%s closed %d s after it started. A Debug run from its menu writes a log of why.", name, int(time.duration_seconds(ran)))
+	} else {
+		toast(w, "%s closed with exit code %d. A Debug run from its menu writes a log of why.", name, r.exit_code)
 	}
 }
 

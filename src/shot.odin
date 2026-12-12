@@ -78,7 +78,7 @@ shot_begin :: proc(w: ^Window) {
 // Called before the frame is shown. True once the picture is written,
 // or cannot be, so the window closes.
 shot_take :: proc(w: ^Window) -> (done: bool) {
-	if w.shot.path == "" {
+	if w.shot.path == "" || w.adding.pending {
 		return false
 	}
 	w.shot.frame += 1

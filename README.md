@@ -78,7 +78,8 @@ A game starts the way the original starts it:
 - With its settings: Steam overlay, WineD3D, Wayland, DLL overrides,
   extra environment and arguments.
 - Steam is started first when it is not running, unless `noSteamRequest`
-  is set.
+  is set. The Flatpak Steam is started with `flatpak run` when it is the
+  Steam in use.
 - A game with a Steam id runs with `SteamGameId` set, so its window class
   is `steam_app_<id>`. Its desktop shortcut carries the same
   `StartupWMClass`.
@@ -87,7 +88,8 @@ A game starts the way the original starts it:
 `"..."`, `'...'` or a backslash keep a space inside one argument.
 
 A debug run writes the game's output to `~/.cache/ofl/<game>.log` and
-opens it when the game ends.
+opens it when the game ends. A plain run that closes within 15 seconds,
+or with an exit code other than 0, says so and points to the debug run.
 
 ### Proton builds
 

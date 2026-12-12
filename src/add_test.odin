@@ -3,6 +3,7 @@ package ofl
 import "core:os"
 import "core:strings"
 import "core:testing"
+import "core:time"
 
 // Writes the files under root, making their folders. Paths in files are
 // relative to root.
@@ -200,3 +201,39 @@ exe_wider_finds_64_bit_build :: proc(t: ^testing.T) {
 	}
 }
 
+// The search runs on its own thread and fills the scan once done.
+@(test)
+add_search_on_thread :: proc(t: ^testing.T) {
+	root := "build/test_search"
+	defer os.remove_all(root)
+	tree_make(t, root, {{"Game.exe", ""}, {"Bin/Other.exe", ""}})
+	a: Adding
+	defer adding_clear(&a)
+	add_search_start(&a, root)
+	testing.expect(t, a.pending)
+	done := false
+	for _ in 0 ..< 500 {
+		if add_search_done(&a) {
+			done = true
+			break
+		}
+		time.sleep(10 * time.Millisecond)
+	}
+	testing.expect(t, done)
+	testing.expect(t, a.search == nil)
+	testing.expect_value(t, len(a.scan.programs), 2)
+}
+
+// Clearing while the search runs waits for it, so nothing it writes is
+// freed under it.
+@(test)
+add_clear_waits_for_search :: proc(t: ^testing.T) {
+	root := "build/test_search_clear"
+	defer os.remove_all(root)
+	tree_make(t, root, {{"Game.exe", ""}})
+	a: Adding
+	add_search_start(&a, root)
+	adding_clear(&a)
+	testing.expect(t, a.search == nil)
+	testing.expect(t, !a.pending)
+}

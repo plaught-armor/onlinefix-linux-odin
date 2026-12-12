@@ -12,6 +12,9 @@ import "core:time"
 STEAM_WAIT_MOST :: 7 * time.Minute // the original launcher waits as long
 STEAM_POLL :: 500 * time.Millisecond // how often the sign-in is looked for
 PROC_ENTRIES_MOST :: 65536
+QUICK_EXIT :: 15 * time.Second // a game closing sooner likely failed to start
+STOP_WAIT_MOST :: 10 * time.Second // wineserver -k is given as long
+FLATPAK_STEAM :: "com.valvesoftware.Steam"
 
 Running :: struct {
 	section: int, // the game's section in Games.ini
@@ -22,6 +25,14 @@ Running :: struct {
 	log:     string, // a debug run's log file; empty for a plain run
 	settle:  Maybe(os.Process), // wineserver -w, once the game has ended
 	ended:   bool, // the game's process has ended and its time is counted
+	exit_code: int, // the game's process's, once it has ended
+	stopped: bool, // Close was pressed: the game did not end by itself
+}
+
+// wineserver -k, started by Close, and when it was started.
+Stopping :: struct {
+	process: os.Process,
+	since:   time.Time,
 }
 
 // Why a game cannot start, for the window's status line.
@@ -66,9 +77,20 @@ steam_signed_in_at :: proc(steam: string) -> time.Time {
 	return t
 }
 
-// Starts `steam -silent` and leaves it running.
-steam_start :: proc() -> bool {
-	p, err := os.process_start({command = {"steam", "-silent"}, stdout = os.stdout, stderr = os.stderr})
+// The command that starts Steam quietly: the Flatpak's when steam, the
+// Steam folder in use, is the Flatpak's (issue #65), else `steam`.
+steam_command :: proc(steam: string) -> []string {
+	@(static, rodata) native := [?]string{"steam", "-silent"}
+	@(static, rodata) flatpak := [?]string{"flatpak", "run", FLATPAK_STEAM, "-silent"}
+	if strings.contains(steam, "/.var/app/" + FLATPAK_STEAM + "/") {
+		return flatpak[:]
+	}
+	return native[:]
+}
+
+// Starts Steam, whose folder is steam, and leaves it running.
+steam_start :: proc(steam: string) -> bool {
+	p, err := os.process_start({command = steam_command(steam), stdout = os.stdout, stderr = os.stderr})
 	if err != nil {
 		return false
 	}
@@ -122,17 +144,32 @@ game_start :: proc(games: ^Ini, section: int, paths: Paths, installed: []string,
 		delete(prefix)
 		return r, .Spawn_Failed
 	}
-	r = Running{section, p, time.now(), prefix, path_join({pdir, "files/bin"}), strings.clone(log), nil, false}
+	r = Running {
+		section  = section,
+		process  = p,
+		started  = time.now(),
+		prefix   = prefix,
+		wine_dir = path_join({pdir, "files/bin"}),
+		log      = strings.clone(log),
+	}
 	return r, .None
 }
 
-// True once the game has ended; its handle is then freed.
+// True once the game has ended; its handle is then freed and its exit
+// code kept in r.
 game_ended :: proc(r: ^Running) -> bool {
 	state, err := os.process_wait(r.process, 0)
 	if err == .Timeout || (err == nil && !state.exited) {
 		return false
 	}
+	r.exit_code = err == nil ? state.exit_code : 0
 	return true
+}
+
+// True when a game that ended by itself likely failed: it closed within
+// QUICK_EXIT of starting, or with an exit code other than 0.
+exit_unusual :: proc(ran: time.Duration, code: int, stopped: bool) -> bool {
+	return !stopped && (ran < QUICK_EXIT || code != 0)
 }
 
 // Adds the time r ran to the game's timeSpent, in seconds, as the
@@ -145,18 +182,29 @@ game_count_time :: proc(games: ^Ini, r: ^Running) -> os.Error {
 	return ini_save(games)
 }
 
-// Ends every Wine process of the game's prefix, as the Stop button of
-// the original launcher does.
-game_stop :: proc(r: ^Running) -> bool {
+// Starts ending every Wine process of the game's prefix, as the Stop
+// button of the original launcher does; stop_ended tells when it is
+// done. It is not waited on, so the window keeps drawing meanwhile.
+game_stop_start :: proc(r: ^Running) -> (s: Stopping, ok: bool) {
 	wineserver := path_join({r.wine_dir, "wineserver"}, context.temp_allocator)
 	env := []string{fmt.tprintf("WINEPREFIX=%s/pfx", r.prefix)}
 	base, _ := os.environ(context.temp_allocator)
 	p, err := os.process_start({command = {wineserver, "-k"}, env = env_merge(base, env, context.temp_allocator)})
 	if err != nil {
-		return false
+		return {}, false
 	}
-	_, werr := os.process_wait(p, 10 * time.Second)
-	return werr == nil
+	r.stopped = true
+	return Stopping{p, time.now()}, true
+}
+
+// Whether wineserver -k has ended, and whether it worked. It counts as
+// failed once it has run STOP_WAIT_MOST; its handle is then left.
+stop_ended :: proc(s: Stopping) -> (ended, ok: bool) {
+	state, err := os.process_wait(s.process, 0)
+	if err == .Timeout || (err == nil && !state.exited) {
+		return time.since(s.since) > STOP_WAIT_MOST, false
+	}
+	return true, err == nil && state.exit_code == 0
 }
 
 // Starts `wineserver -w` on the game's prefix, which ends once every

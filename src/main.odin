@@ -112,8 +112,8 @@ cli_run :: proc(games: ^Ini, paths: Paths, installed: []string, name: string) ->
 // Starts Steam and waits, at most STEAM_WAIT_MOST, until it signs in.
 cli_steam_wait :: proc(steam: string) -> bool {
 	before := steam_signed_in_at(steam)
-	if !steam_start() {
-		fmt.eprintln("ofl: Steam could not be started; is it installed (not as a Flatpak)?")
+	if !steam_start(steam) {
+		fmt.eprintln("ofl: Steam could not be started; is it installed?")
 		return false
 	}
 	fmt.eprintln("ofl: waiting for Steam to sign in")
