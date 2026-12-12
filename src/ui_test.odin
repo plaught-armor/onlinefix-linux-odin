@@ -137,3 +137,16 @@ prefix_shared_finds_other_games :: proc(t: ^testing.T) {
 	testing.expect(t, !prefix_shared(&ini, 2, "/p/C"))
 	testing.expect(t, !prefix_shared(&ini, 0, ""))
 }
+
+@(test)
+proton_users_counts_games :: proc(t: ^testing.T) {
+	ini: Ini
+	defer ini_destroy(&ini)
+	SAMPLE :: "[A]\nexecutable=/g/A/a.exe\nproton=GE-Proton10-3\n[B]\nexecutable=/g/B/b.exe\n[C]\nexecutable=/g/C/c.exe\nproton=GE-Proton9-1\n"
+	testing.expect(t, ini_parse(&ini, SAMPLE))
+	installed := []string{"/p/GE-Proton10-3", "/p/GE-Proton9-1", "/p/GE-Proton8-1"}
+	p := Paths{protons = "/p", default_proton = "GE-Proton10-3"}
+	testing.expect_value(t, proton_users(&ini, p, installed, "/p/GE-Proton10-3"), 2)
+	testing.expect_value(t, proton_users(&ini, p, installed, "/p/GE-Proton9-1"), 1)
+	testing.expect_value(t, proton_users(&ini, p, installed, "/p/GE-Proton8-1"), 0)
+}

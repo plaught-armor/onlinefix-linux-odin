@@ -28,15 +28,22 @@ rm -f "$1.part"
 exit $s`
 
 // Downloads the build $2 from $3 into the folder $1 and unpacks it; $4
-// is curl's progress option. Stopped (SIGTERM) or failed, it removes
-// what it wrote. It does not touch a folder $2 that is already there.
+// is curl's progress option and $5 the archive's bytes (0 when unknown).
+// A download that failed on the network keeps its .part file, and the
+// next one goes on from there. Stopped (SIGTERM) or failed to unpack, it
+// removes what it wrote. It does not touch a folder $2 that is already
+// there.
 PROTON_SCRIPT :: `mkdir -p -- "$1" && cd -- "$1" || exit 1
 [ -e "$2" ] && { echo "ofl: $1/$2 is already there" >&2; exit 1; }
 part="$2.tar.gz.part"
 pid=
 trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; wait; rm -rf -- "$part" "$2"; exit 1' TERM INT
-curl -fL "$4" -o "$part" "$3" & pid=$!
-wait "$pid" || { rm -f -- "$part"; exit 1; }
+have=$(stat -c %s -- "$part" 2>/dev/null || echo 0)
+[ "$5" -gt 0 ] && [ "$have" -gt "$5" ] && { rm -f -- "$part"; have=0; }
+if [ "$5" -le 0 ] || [ "$have" -lt "$5" ]; then
+	curl -fL -C - "$4" -o "$part" "$3" & pid=$!
+	wait "$pid" || exit 1
+fi
 tar -xzf "$part" & pid=$!
 wait "$pid" || { rm -rf -- "$part" "$2"; exit 1; }
 rm -f -- "$part"
@@ -194,7 +201,7 @@ cli_proton :: proc(paths: ^Paths, installed: ^[]string, proton: string) -> bool 
 	}
 	r := list[release_find(list, tag)]
 	fmt.eprintfln("ofl: downloading %s into %s", tag, paths.protons)
-	if !script_wait({"sh", "-c", PROTON_SCRIPT, "ofl-proton", paths.protons, tag, r.url, "--progress-bar"}) {
+	if !script_wait({"sh", "-c", PROTON_SCRIPT, "ofl-proton", paths.protons, tag, r.url, "--progress-bar", fmt.tprint(r.size)}) {
 		fmt.eprintfln("ofl: %s could not be downloaded", tag)
 		return false
 	}
@@ -265,7 +272,7 @@ proton_get_start :: proc(w: ^Window, tag: string, then: Maybe(int) = nil, debug 
 		return
 	}
 	r := w.get.releases[i]
-	if !helper_start(w, {"sh", "-c", PROTON_SCRIPT, "ofl-proton", w.paths.protons, r.name, r.url, "-sS"}, kind = .Proton) {
+	if !helper_start(w, {"sh", "-c", PROTON_SCRIPT, "ofl-proton", w.paths.protons, r.name, r.url, "-sS", fmt.tprint(r.size)}, kind = .Proton) {
 		return
 	}
 	w.get.tag, w.get.size = strings.clone(r.name), r.size
@@ -321,6 +328,7 @@ proton_get_watch :: proc(w: ^Window) {
 // Reads the Proton builds again, after a download or a removal or a new
 // Proton folder.
 protons_reload :: proc(w: ^Window) {
+	w.form.remove_ask = -1 // its index is into the old list
 	old := w.installed
 	w.installed = protons_installed(w.paths)
 	for name in old {
@@ -342,6 +350,17 @@ proton_remove :: proc(w: ^Window, dir: string) {
 		toast(w, "%s cannot be removed: %v", clean, err)
 	}
 	protons_reload(w)
+}
+
+// How many games of games run with the build dir, by their own choice
+// or as the newest or default build.
+proton_users :: proc(games: ^Ini, p: Paths, installed: []string, dir: string) -> int {
+	n := 0
+	for i in 0 ..< len(games.sections) {
+		g := game_read(games, i)
+		n += int(proton_dir(p, g.proton, installed, context.temp_allocator) == dir)
+	}
+	return n
 }
 
 download_end :: proc(w: ^Window) {

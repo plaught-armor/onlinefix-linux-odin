@@ -13,6 +13,8 @@ RU_TEXTS := [?][2]string {
 	{"Wait", "Подождите"},
 	{"Playing", "В игре"},
 	{"One prefix for all new games", "Один префикс для всех новых игр"},
+	{"Used by %d games; press again to remove", "Используется играми: %d; нажмите ещё раз, чтобы удалить"},
+	{"Press again to remove", "Нажмите ещё раз, чтобы удалить"},
 	{"Another game uses this prefix; it was kept.", "Этот префикс использует другая игра; он сохранён."},
 	{"Close", "Закрыть"},
 	{"Time in game", "Времени в игре"},

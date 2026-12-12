@@ -55,7 +55,10 @@ used in place and never downloaded again.
 
 The launcher settings' Proton tab lists the builds: the launcher's own
 with Remove, those found elsewhere, and the GE-Proton releases installed
-nowhere with Download. Downloads go to the Proton folder. The release
+nowhere with Download. Remove asks again first, naming how many games
+run with that build. Downloads go to the Proton folder; one cut off by
+the network keeps its `.part` file and the next Download goes on from
+there (Stop throws it away). The release
 list comes from GitHub and is cached for an hour in
 `~/.cache/ofl/ge-releases.json`. A "GE-Proton Latest" game runs with the
 newest release when it is installed, else the newest GE-Proton found

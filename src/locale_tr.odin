@@ -15,6 +15,8 @@ TR_TEXTS := [?][2]string {
 	{"Wait", "Bekle"},
 	{"Playing", "Oynanıyor"},
 	{"One prefix for all new games", "Tüm yeni oyunlar için tek prefix"},
+	{"Used by %d games; press again to remove", "%d oyun kullanıyor; kaldırmak için tekrar basın"},
+	{"Press again to remove", "Kaldırmak için tekrar basın"},
 	{"Another game uses this prefix; it was kept.", "Bu prefix başka bir oyun tarafından kullanılıyor; silinmedi."},
 	{"Close", "Kapat"},
 	{"Time in game", "Oyun süresi"},

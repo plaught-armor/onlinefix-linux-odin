@@ -206,13 +206,14 @@ Form :: struct {
 	drop_under:     mu.Rect, // what the dropdown drops from
 	drop_scroll:    f32,
 	list_scroll:    f32, // the Proton list's
+	remove_ask:     int, // the build in w.installed whose Remove asks again, or -1
 }
 
 @(private = "file")
 form_start :: proc(w: ^Window, kind: Form_Kind, s: int) {
 	f := &w.form
 	f.kind, f.section, f.tab = kind, s, .View
-	f.drop, f.drop_scroll, f.list_scroll = .None, 0, 0
+	f.drop, f.drop_scroll, f.list_scroll, f.remove_ask = .None, 0, 0, -1
 	w.menu = .None
 }
 
@@ -607,14 +608,22 @@ form_protons_list :: proc(w: ^Window, list: mu.Rect) {
 	mu.push_clip_rect(ctx, list)
 	defer mu.pop_clip_rect(ctx)
 	row := mu.Rect{list.x + pad, list.y + pad - i32(f.list_scroll), list.w - 2 * pad, row_high}
-	for dir in w.installed {
+	for dir, i in w.installed {
 		own := filepath.dir(dir) == w.paths.protons
+		asking := own && f.remove_ask == i
+		note := own ? "" : tr("found")
+		if asking {
+			users := proton_users(w.games, w.paths, w.installed, dir)
+			note = users > 0 ? fmt.tprintf(tr("Used by %d games; press again to remove"), users) : tr("Press again to remove")
+		}
 		mu.push_id(ctx, dir)
-		pressed := proton_row(w, row, filepath.base(dir), .Remove, FLAT_COLORS, own, own ? "" : tr("found"))
+		pressed := proton_row(w, row, filepath.base(dir), .Remove, asking ? ACCENT_COLORS : FLAT_COLORS, own, note)
 		mu.pop_id(ctx)
-		if pressed {
+		if pressed && asking {
 			proton_remove(w, dir)
 			return // the list changed under the loop
+		} else if pressed {
+			f.remove_ask = i
 		}
 		row.y += row_high
 	}
