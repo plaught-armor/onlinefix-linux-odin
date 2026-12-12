@@ -1,5 +1,26 @@
 # ofl — OnlineFix Linux Launcher, in Odin
 
+A fast, native Linux game launcher for Windows games that use
+online-fix.me multiplayer fixes, run through Wine, Proton, GE-Proton or
+umu-launcher. **[Download the AppImage](https://github.com/plaught-armor/onlinefix-linux-odin/releases/latest)**:
+one 2.3 MB file, no Java, no install step, any x86_64 distro with
+glibc 2.31 or newer.
+
+- **Native and lightweight:** written in Odin with SDL3. Starts at once
+  and runs on Wayland and X11.
+- **Drag and drop:** drop a game folder, an executable or an archive on
+  the window to add it. Banners, icons and Steam app IDs are found for you.
+- **Proton made simple:** picks the newest GE-Proton it finds, downloads
+  one when there is none, and can run games in the Steam Linux Runtime
+  or through umu-launcher.
+- **Fix-aware:** applies Fix Repair archives with a backup of every file
+  replaced, and warns when a game's fix is missing or was undone.
+- **Per-game prefixes and settings,** with English, Russian and Turkish
+  interfaces.
+
+Use it only with games you own. The launcher contains no games, fixes or
+links to them.
+
 An unofficial port of [onlinefix-linux](https://github.com/ZzEdovec/onlinefix-linux)
 to Odin, with a microui + SDL3 window in place of the original's
 JPHP/DevelNext on Java 8.
