@@ -27,6 +27,7 @@ Helper_Kind :: enum {
 	Gh_Check, // asks whether gh is signed in
 	Report_Send, // gh sends a report
 	Umu, // fetches umu-launcher, see umu.odin
+	Repair, // applies a fix repair, see repair.odin
 }
 
 // A program started for the user, reaped each frame so none is left a
@@ -86,6 +87,8 @@ helpers_reap :: proc(w: ^Window) {
 			report_sent(w, ok)
 		case .Umu:
 			umu_installed(w, err == nil && state.exited ? i32(state.exit_code) : -1)
+		case .Repair:
+			repair_done(w, ok)
 		}
 	}
 }
@@ -188,10 +191,13 @@ menu_press :: proc(w: ^Window, s: int, kind: Menu_Kind, i: int) {
 	case .Utilities:
 		utility_run(w, s, i)
 	case .Folders:
-		if i == 0 {
+		switch i {
+		case 0:
 			open_path(w, game_dir(w, s))
-		} else {
+		case 1:
 			open_path(w, game_prefix(game_read(w.games, s), context.temp_allocator))
+		case:
+			dialog_open(w, .Fix_Repair)
 		}
 	}
 }
@@ -435,6 +441,7 @@ Dialog_Target :: enum {
 	Banner,
 	Run,
 	Add_Folder, // the folder of a game to add
+	Fix_Repair, // a fix repair archive for the game, see repair.odin
 }
 
 // SDL's file dialog answers on a thread of its own: it writes path and
@@ -453,6 +460,9 @@ PICTURE_FILTER := [1]sdl.DialogFileFilter{{"Pictures", "png;jpg;jpeg;bmp;webp"}}
 
 @(rodata)
 PROGRAM_FILTER := [1]sdl.DialogFileFilter{{"Windows programs", "exe;msi;bat"}}
+
+@(rodata)
+ARCHIVE_FILTER := [1]sdl.DialogFileFilter{{"RAR archives", "rar"}}
 
 @(private = "file")
 dialog_answer :: proc "c" (userdata: rawptr, filelist: [^]cstring, filter: c.int) {
@@ -477,20 +487,32 @@ dialog_open :: proc(w: ^Window, target: Dialog_Target) {
 	if target == .Add_Folder {
 		// The original's downloadsPath, where its downloads went, is
 		// where a game to add is looked for first.
-		start: cstring
+		v: string
 		if s := ini_find(w.launcher, "User Settings"); s >= 0 {
-			v, _ := ini_get(w.launcher, s, "downloadsPath")
-			if v != "" && len(v) < len(w.dialog.start) && os.is_dir(v) {
-				n := copy(w.dialog.start[:], v)
-				w.dialog.start[n] = 0
-				start = cstring(&w.dialog.start[0])
-			}
+			v, _ = ini_get(w.launcher, s, "downloadsPath")
 		}
-		sdl.ShowOpenFolderDialog(dialog_answer, &w.dialog, w.window, start, false)
+		sdl.ShowOpenFolderDialog(dialog_answer, &w.dialog, w.window, dialog_start(w, v), false)
+		return
+	}
+	if target == .Fix_Repair {
+		start := dialog_start(w, repair_start_folder(w, w.picked))
+		sdl.ShowOpenFileDialog(dialog_answer, &w.dialog, w.window, &ARCHIVE_FILTER[0], 1, start, false)
 		return
 	}
 	filter := &PROGRAM_FILTER[0] if target == .Run else &PICTURE_FILTER[0]
 	sdl.ShowOpenFileDialog(dialog_answer, &w.dialog, w.window, filter, 1, nil, false)
+}
+
+// The folder a dialog opens in, kept in the dialog for SDL's thread, or
+// nil when dir is not a folder.
+@(private = "file")
+dialog_start :: proc(w: ^Window, dir: string) -> cstring {
+	if dir == "" || len(dir) >= len(w.dialog.start) || !os.is_dir(dir) {
+		return nil
+	}
+	n := copy(w.dialog.start[:], dir)
+	w.dialog.start[n] = 0
+	return cstring(&w.dialog.start[0])
 }
 
 // Takes the dialog's answer once it has come.
@@ -519,5 +541,9 @@ dialog_take :: proc(w: ^Window) {
 		}
 	case .Add_Folder:
 		add_begin(w, path)
+	case .Fix_Repair:
+		if d.section >= 0 && d.section < len(w.games.sections) {
+			repair_start(w, d.section, path)
+		}
 	}
 }

@@ -130,7 +130,6 @@ listing_read :: proc(text: string, allocator := context.allocator) -> (programs:
 }
 
 // True when a path inside an archive has a ".." step out of it.
-@(private = "file")
 path_climbs :: proc(entry: string) -> bool {
 	rest := entry
 	for step in strings.split_iterator(&rest, "/") {
@@ -141,8 +140,30 @@ path_climbs :: proc(entry: string) -> bool {
 	return false
 }
 
-// Lists the archive picked, trying the password typed, none and
-// OnlineFix's, as the original's RarExtractor does.
+// Lists the archive with `unrar lb`, trying the password typed, none and
+// OnlineFix's in turn, as the original's RarExtractor does. password is
+// the one that worked, "-" for none, or "" when none did; then said is
+// unrar's complaint.
+rar_list :: proc(archive, typed: string, allocator := context.allocator) -> (out, password, said: string, err: os.Error) {
+	tries := [3]string{typed, "-", ARCHIVE_PASSWORD}
+	for p in tries {
+		if p == "" {
+			continue
+		}
+		cmd := []string{"unrar", "lb", fmt.tprintf("-p%s", p), "-y", "--", archive}
+		state, stdout, errs, e := os.process_exec({command = cmd}, context.temp_allocator)
+		if e != nil {
+			return "", "", "", e
+		}
+		if state.exit_code == 0 {
+			return strings.clone(string(stdout), allocator), strings.clone(p, allocator), "", nil
+		}
+		said = strings.clone(strings.trim_space(string(errs)), allocator)
+	}
+	return
+}
+
+// Lists the archive picked.
 archive_list :: proc(w: ^Window) {
 	a := &w.adding
 	u := &a.unpack
@@ -150,33 +171,28 @@ archive_list :: proc(w: ^Window) {
 	archive := a.scan.programs[a.pick]
 	u.inner, u.root, u.pick, u.locked = nil, "", 0, false
 	typed := strings.trim_space(field_text(&w.form.fields[.Password]))
-	tries := [3]string{typed, "-", ARCHIVE_PASSWORD}
-	said: []u8
-	for p in tries {
-		if p == "" {
-			continue
-		}
-		cmd := []string{"unrar", "lb", fmt.tprintf("-p%s", p), "-y", "--", archive}
-		state, out, errs, err := os.process_exec({command = cmd}, context.temp_allocator)
-		if err != nil {
-			toast(w, "unrar cannot be started (%v); install unrar to add archives.", err)
-			return
-		}
-		if state.exit_code == 0 {
-			u.password = strings.clone(p, alloc)
-			u.inner, u.root = listing_read(string(out), alloc)
-			if len(u.inner) == 0 {
-				toast(w, "No program that starts a game is in %s.", filepath.base(archive))
-			}
-			return
-		}
-		said = errs
+	out, password, said, err := rar_list(archive, typed, context.temp_allocator)
+	if err != nil {
+		toast(w, "unrar cannot be started (%v); install unrar to add archives.", err)
+		return
 	}
-	u.locked = strings.contains(strings.to_lower(string(said), context.temp_allocator), "password")
+	if password != "" {
+		u.password = strings.clone(password, alloc)
+		u.inner, u.root = listing_read(out, alloc)
+		switch {
+		case len(u.inner) > 0:
+		case listing_has_fix(out):
+			toast(w, "%s holds only a crack: apply it to its game from the game's Folders menu.", filepath.base(archive))
+		case:
+			toast(w, "No program that starts a game is in %s.", filepath.base(archive))
+		}
+		return
+	}
+	u.locked = strings.contains(strings.to_lower(said, context.temp_allocator), "password")
 	if u.locked {
 		toast_quiet(w, "%s needs a password: type it and press Open.", filepath.base(archive))
 	} else {
-		toast(w, "%s cannot be read: %s", filepath.base(archive), strings.trim_space(string(said)))
+		toast(w, "%s cannot be read: %s", filepath.base(archive), said)
 	}
 }
 

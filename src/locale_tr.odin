@@ -273,4 +273,16 @@ TR_TEXTS := [?][2]string {
 	{"umu-launcher is installed. Pick it as a game's runtime to use it.", "umu-launcher kuruldu. Kullanmak için oyunun çalışma ortamı olarak seçin."},
 	{"Skip umu's game fixes", "umu oyun düzeltmelerini atla"},
 	{"For a game a fix breaks. umu runs it as it is.", "Bir düzeltmenin bozduğu oyun için. umu onu olduğu gibi çalıştırır."},
+	// Fix repairs.
+	{"Apply a Fix Repair archive", "Fix Repair arşivi uygula"},
+	{"%s holds only a crack: apply it to its game from the game's Folders menu.", "%s yalnızca bir crack içeriyor: oyunun Klasörler menüsünden oyununa uygulayın."},
+	{"%s holds no OnlineFix files.", "%s içinde OnlineFix dosyası yok."},
+	{"None of the files in %s are in the game's folder; it may be for another game.", "%s içindeki dosyaların hiçbiri oyunun klasöründe yok; başka bir oyun için olabilir."},
+	{"Applying %s to %s…", "%s, %s oyununa uygulanıyor…"},
+	{"%s could not be applied.", "%s uygulanamadı."},
+	{"%s is applied; the files it replaced are kept in %s.", "%s uygulandı; değiştirdiği dosyalar %s içinde saklanıyor."},
+	{"A fix repair is being applied; wait for it to end.", "Bir Fix Repair uygulanıyor; bitmesini bekleyin."},
+	{"%s has no OnlineFix crack in its folder: apply a Fix Repair archive from its Folders menu.", "%s klasöründe OnlineFix crack’i yok: oyunun Klasörler menüsünden bir Fix Repair arşivi uygulayın."},
+	{"%s's crack lacks %s: apply a Fix Repair archive from its Folders menu.", "%s crack’inde %s eksik: oyunun Klasörler menüsünden bir Fix Repair arşivi uygulayın."},
+	{"%s's crack was undone, likely by an update (%s is the original again): apply a Fix Repair archive from its Folders menu.", "%s crack’i büyük olasılıkla bir güncellemeyle geri alındı (%s yine orijinali): oyunun Klasörler menüsünden bir Fix Repair arşivi uygulayın."},
 }

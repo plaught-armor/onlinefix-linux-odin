@@ -66,6 +66,7 @@ Window :: struct {
 	helpers:     [dynamic]Helper,
 	dialog:      Dialog,
 	adding:      Adding, // see add.odin
+	repair:      Repair, // see repair.odin
 	desktop:     string, // the user's desktop folder
 	self:        string, // this program, for desktop shortcuts
 	escape:      bool, // Escape was pressed this frame
@@ -170,6 +171,7 @@ window_end :: proc(w: ^Window) {
 	crash_free(&w.crash)
 	report_free(&w.report)
 	adding_clear(&w.adding)
+	repair_free(&w.repair)
 	looks_drop(w)
 	delete(w.looks)
 	delete(w.shapes)

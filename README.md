@@ -79,6 +79,18 @@ linked in, else the bundled one (MIT, `assets/newtonsoft`) is written.
   another program. The add form then opens on the installed folder. The
   installer's folder can be removed once added, unless something uses
   it.
+- **Fix Repair** (a `.rar` that holds only OnlineFix's crack, no game):
+  apply it with **Folders → Apply a Fix Repair archive** on the game. It
+  is unpacked over the game folder that already holds most of its
+  files. The files it replaces are first copied into
+  `.ofl-backup/<date>/` in that folder. The game's DLL overrides and
+  Steam IDs are then read again from the new crack.
+
+After a game is added, after a Fix Repair, and on Play, the crack is
+checked. A toast says to apply a Fix Repair when the game folder has no
+OnlineFix files, when a DLL the overrides load is gone, or when a DLL
+OnlineFix replaced is the original again, as after a game update. Play
+still starts the game.
 
 ### Running a game
 

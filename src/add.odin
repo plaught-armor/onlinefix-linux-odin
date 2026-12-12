@@ -91,9 +91,9 @@ FIX_NAMES := [?]Name_Pattern {
 
 // Folders the search does not enter: a Wine prefix's drive and its
 // links to the whole file system, which made the original's search
-// endless (issue #37).
+// endless (issue #37), and the folders a fix repair keeps its files in.
 @(rodata)
-SKIP_DIRS := [?]string{"drive_c", "dosdevices", "pfx"}
+SKIP_DIRS := [?]string{"drive_c", "dosdevices", "pfx", REPAIR_DIR, BACKUP_DIR}
 
 // name is lower case.
 name_matches :: proc(name: string, p: Name_Pattern) -> bool {
@@ -709,13 +709,12 @@ add_save :: proc(w: ^Window, g: New_Game, fixes: []string, newton: string) {
 	add_fetch(w, s, g.program, fix.real_id)
 	if err := ini_save(w.games); err != nil {
 		toast(w, "Games.ini cannot be saved: %v", err)
-	} else {
+	} else if !fix_warn(w, g.name, fixes, fix.overrides) {
 		toast(w, "%s was added.", g.name)
 	}
 	looks_drop(w)
 }
 
-@(private = "file")
 add_ids :: proc(w: ^Window, s: int, fix: Fix) {
 	if fix.fake_id != "" {
 		ini_set(w.games, s, "fakeSteamID", fix.fake_id)

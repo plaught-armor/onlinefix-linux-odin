@@ -271,4 +271,16 @@ RU_TEXTS := [?][2]string {
 	{"umu-launcher is installed. Pick it as a game's runtime to use it.", "umu-launcher установлен. Выберите его средой запуска игры."},
 	{"Skip umu's game fixes", "Без исправлений umu"},
 	{"For a game a fix breaks. umu runs it as it is.", "Для игры, которую ломает исправление. umu запустит её как есть."},
+	// Fix repairs.
+	{"Apply a Fix Repair archive", "Применить архив Fix Repair"},
+	{"%s holds only a crack: apply it to its game from the game's Folders menu.", "В %s только кряк: примените его к игре из меню «Папки» игры."},
+	{"%s holds no OnlineFix files.", "В %s нет файлов OnlineFix."},
+	{"None of the files in %s are in the game's folder; it may be for another game.", "Ни одного файла из %s нет в папке игры; возможно, он для другой игры."},
+	{"Applying %s to %s…", "Применение %s к %s…"},
+	{"%s could not be applied.", "Не удалось применить %s."},
+	{"%s is applied; the files it replaced are kept in %s.", "%s применён; заменённые файлы сохранены в %s."},
+	{"A fix repair is being applied; wait for it to end.", "Применяется Fix Repair; дождитесь окончания."},
+	{"%s has no OnlineFix crack in its folder: apply a Fix Repair archive from its Folders menu.", "В папке %s нет кряка OnlineFix: примените архив Fix Repair из меню «Папки» игры."},
+	{"%s's crack lacks %s: apply a Fix Repair archive from its Folders menu.", "В кряке %s нет %s: примените архив Fix Repair из меню «Папки» игры."},
+	{"%s's crack was undone, likely by an update (%s is the original again): apply a Fix Repair archive from its Folders menu.", "Кряк %s отменён, вероятно обновлением (%s снова оригинальный): примените архив Fix Repair из меню «Папки» игры."},
 }

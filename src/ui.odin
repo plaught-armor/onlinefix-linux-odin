@@ -417,7 +417,7 @@ ui_shortcuts :: proc(w: ^Window, s: int, r: mu.Rect, live: bool) {
 UTILITIES := [?]string{"Prefix configuration", "Task manager", "Control panel", "Explorer", "Command line", "Registry editor", "Winetricks"}
 
 @(rodata)
-FOLDERS := [?]string{"Open game folder", "Open game prefix"}
+FOLDERS := [?]string{"Open game folder", "Open game prefix", "Apply a Fix Repair archive"}
 
 menu_items :: proc(kind: Menu_Kind) -> []string {
 	switch kind {
@@ -607,6 +607,9 @@ window_play :: proc(w: ^Window, s: int, debug: string) {
 		return
 	}
 	w.running = r
+	if fix_warn_game(w, s) {
+		return
+	}
 	exe, _ := ini_get(w.games, s, "executable")
 	if wide := exe_wider(exe, context.temp_allocator); wide != "" {
 		toast(w, tr("%s is 32-bit; %s may be the game's 64-bit build"), filepath.base(exe), wide)
