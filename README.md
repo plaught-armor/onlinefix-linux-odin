@@ -1,7 +1,9 @@
 # ofl — OnlineFix Linux Launcher, in Odin
 
-A port of [onlinefix-linux](https://github.com/ZzEdovec/onlinefix-linux)
-(JPHP/DevelNext on Java 8) to Odin, with a microui + SDL3 window.
+An unofficial port of [onlinefix-linux](https://github.com/ZzEdovec/onlinefix-linux)
+(JPHP/DevelNext on Java 8) to Odin, with a microui + SDL3 window. It is
+not made by or tied to the original's authors or to online-fix.me, and
+it holds no game files or fixes: it only launches games already on disk.
 
 It reads and writes the original launcher's files, so both can be used on
 the same games:
@@ -12,6 +14,21 @@ the same games:
 
 Close the Java launcher before changing settings here: it saves its own
 copy of Games.ini over yours.
+
+## Install
+
+From a release, take `OnlineFix_Launcher-x86_64.AppImage` and run:
+
+    chmod +x OnlineFix_Launcher-x86_64.AppImage
+    ./OnlineFix_Launcher-x86_64.AppImage install
+
+That copies it to `~/.local/bin/ofl` and adds OnlineFix Launcher to the
+app menu; the downloaded file can then be deleted. `ofl uninstall`
+takes them away again and keeps Games.ini, the prefixes and the Proton
+builds. The AppImage also runs in place without installing.
+
+It needs Steam (for its runtime and overlay; `noSteamRequest` skips
+starting it) and fonts such as Noto Sans or DejaVu Sans from the system.
 
 ## Build
 
@@ -111,8 +128,10 @@ its settings.
 The window follows the original's look: banner cards, the game menu that
 slides in from the right with Play, Debug, Settings, Remove, Utilities,
 Run, Folders, SteamDB, ProtonDB and Steam, and the shortcut switches.
-The text is in English or Russian, picked from `LC_ALL`,
-`LC_MESSAGES` or `LANG` as the original does.
+The text is in English, Russian or Turkish, picked from `LC_ALL`,
+`LC_MESSAGES` or `LANG` as the original does. The Turkish follows the
+translation offered in upstream issue #40 where it overlaps; the rest
+has not been checked by a native speaker yet.
 A debug run writes the game's output to `~/.cache/ofl/<game>.log` and
 opens it when the game ends.
 

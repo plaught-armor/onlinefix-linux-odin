@@ -8,11 +8,13 @@ import "core:time"
 // ofl: the OnlineFix Linux Launcher in Odin.
 //   ofl               the window
 //   ofl list          the games of Games.ini and the Proton builds
+//   ofl install       copies ofl (or its AppImage) to ~/.local/bin with
+//                     an app menu entry; `ofl uninstall` removes them
 //   ofl run <game>    starts a game by its name and waits for it; the
 //                     original launcher's desktop shortcuts pass the name
 //                     the same way
 
-USAGE :: "usage: ofl [list | run <game> | <game>]"
+USAGE :: "usage: ofl [list | install | uninstall | run <game> | <game>]"
 
 main :: proc() {
 	os.exit(ofl(os.args[1:]))
@@ -23,6 +25,9 @@ ofl :: proc(args: []string) -> int {
 	if !found || home == "" {
 		fmt.eprintln("ofl: HOME is not set")
 		return 1
+	}
+	if len(args) == 1 && (args[0] == "install" || args[0] == "uninstall") {
+		return cli_install(home, args[0] == "install")
 	}
 	paths := paths_make(home)
 	launcher, lerr := ini_load(paths.launcher)

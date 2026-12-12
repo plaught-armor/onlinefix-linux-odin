@@ -1,5 +1,6 @@
 package ofl
 
+import "core:os"
 import "core:strings"
 import "core:testing"
 import mu "vendor:microui"
@@ -149,4 +150,25 @@ proton_users_counts_games :: proc(t: ^testing.T) {
 	testing.expect_value(t, proton_users(&ini, p, installed, "/p/GE-Proton10-3"), 2)
 	testing.expect_value(t, proton_users(&ini, p, installed, "/p/GE-Proton9-1"), 1)
 	testing.expect_value(t, proton_users(&ini, p, installed, "/p/GE-Proton8-1"), 0)
+}
+
+@(test)
+self_install_round_trip :: proc(t: ^testing.T) {
+	home := "build/test_install"
+	os.remove_all(home)
+	defer os.remove_all(home)
+	source := "build/test_install_src"
+	testing.expect_value(t, os.write_entire_file(source, transmute([]u8)string("#!/bin/sh\n")), nil)
+	defer os.remove(source)
+	failed, err := self_install(home, source)
+	testing.expectf(t, err == nil, "%s: %v", failed, err)
+	f := install_files(home, context.temp_allocator)
+	for path in ([3]string{f.bin, f.icon, f.entry}) {
+		testing.expectf(t, os.exists(path), "%s missing", path)
+	}
+	entry, _ := os.read_entire_file(f.entry, context.temp_allocator)
+	testing.expect(t, strings.contains(string(entry), "Exec=\"build/test_install/.local/bin/ofl\"\n"))
+	failed, err = self_uninstall(home)
+	testing.expectf(t, err == nil, "%s: %v", failed, err)
+	testing.expect(t, !os.exists(f.bin) && !os.exists(f.entry))
 }
