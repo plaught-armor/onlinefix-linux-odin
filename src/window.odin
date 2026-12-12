@@ -17,6 +17,14 @@ WINDOW_HIGH :: 496
 TOAST_MOST :: 512
 TOAST_TIME :: 4 * time.Second
 FRAME_MOST :: max(i64) // the window runs until it is closed
+// With nothing moving the window sleeps until an event, but wakes this
+// often (in ms) to watch games, helpers, downloads and toasts.
+IDLE_WAKE :: 250
+// The time step of the first frame after a sleep, so an animation that
+// starts then does not leap ahead by the time slept.
+IDLE_STEP :: 1.0 / 60
+// The shortest frame while something moves, for drivers that ignore vsync.
+FRAME_SHORTEST :: time.Second / 240
 HELPERS_MOST :: 64 // programs started for the user at once (xdg-open, winecfg)
 
 // What a press in the ui asks for; done after the frame is drawn.
@@ -47,6 +55,8 @@ Window :: struct {
 	scale:       f32, // the display's scale
 	size:        [2]i32, // the window in pixels
 	dt:          f32, // seconds since the last frame
+	last:        time.Tick, // when the last frame began
+	moving:      bool, // an animation is under way: the next frame comes at once
 	ui:          ^mu.Context,
 	games:       ^Ini,
 	launcher:    ^Ini,
@@ -345,12 +355,20 @@ window_typing :: proc(w: ^Window) {
 @(private = "file")
 window_frame :: proc(w: ^Window) -> (quit: bool) {
 	e: sdl.Event
+	slept := !w.moving && w.shot.path == ""
+	if slept && sdl.WaitEventTimeout(&e, IDLE_WAKE) {
+		quit = window_event(w, &e)
+	}
 	for sdl.PollEvent(&e) {
 		quit = quit || window_event(w, &e)
 	}
 	if quit {
 		return true
 	}
+	now := time.tick_now()
+	w.dt = clamp(f32(time.duration_seconds(time.tick_diff(w.last, now))), 0, slept ? IDLE_STEP : 0.1)
+	w.last = now
+	w.moving = false
 	width, height: c.int
 	sdl.GetRenderOutputSize(w.renderer, &width, &height)
 	w.size = {i32(width), i32(height)}
@@ -367,6 +385,12 @@ window_frame :: proc(w: ^Window) -> (quit: bool) {
 	proton_get_watch(w)
 	window_typing(w)
 	w.escape = false
+	if w.moving {
+		spent := time.tick_since(w.last)
+		if spent < FRAME_SHORTEST {
+			sdl.DelayPrecise(u64(FRAME_SHORTEST - spent))
+		}
+	}
 	return w.shot.done
 }
 
@@ -389,11 +413,8 @@ window :: proc(games, launcher: ^Ini, paths: Paths, installed: []string) -> int 
 	if len(installed) == 0 {
 		toast(&w, "No Proton build is in %s.", paths.protons)
 	}
-	last := time.tick_now()
+	w.last = time.tick_now()
 	for _ in 0 ..< FRAME_MOST {
-		now := time.tick_now()
-		w.dt = clamp(f32(time.duration_seconds(time.tick_diff(last, now))), 0, 0.1)
-		last = now
 		if window_frame(&w) {
 			break
 		}

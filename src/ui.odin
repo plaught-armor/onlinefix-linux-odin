@@ -114,6 +114,7 @@ ui :: proc(w: ^Window) {
 	ui_escape(w, live)
 	step := w.dt / SLIDE_TIME
 	w.slide = clamp(w.slide + (w.open ? step : -step), 0, 1)
+	w.moving = w.moving || (w.slide > 0 && w.slide < 1)
 	if !w.open && w.slide == 0 {
 		w.picked = -1
 	}
@@ -208,6 +209,7 @@ ui_card :: proc(w: ^Window, s: int, r: mu.Rect, live: bool, alpha: f32) {
 	hover, pressed := press(w, "card", r, live)
 	step := w.dt / GROW_TIME
 	look.grow = clamp(look.grow + (hover ? step : -step), 0, 1)
+	w.moving = w.moving || (look.grow > 0 && look.grow < 1)
 	g := 1 + (CARD_GROW - 1) * look.grow
 	gw, gh := i32(f32(r.w) * g), i32(f32(r.h) * g)
 	d := mu.Rect{r.x - (gw - r.w) / 2, r.y - (gh - r.h) / 2, gw, gh}
