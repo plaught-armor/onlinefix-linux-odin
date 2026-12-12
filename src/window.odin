@@ -51,7 +51,6 @@ Window :: struct {
 	shapes:      [dynamic]Shape, // this frame's, see draw.odin
 	looks:       [dynamic]Look, // by section
 	faces:       [Face]Letters,
-	font_data:   [2][]u8, // regular and bold font files
 	scale:       f32, // the display's scale
 	size:        [2]i32, // the window in pixels
 	dt:          f32, // seconds since the last frame
@@ -154,21 +153,23 @@ window_begin :: proc(w: ^Window) {
 }
 
 // Bakes every face at the display's scale. A face whose font cannot be
-// read keeps microui's own letters.
+// read keeps microui's own letters. The font files are only needed
+// while baking, so they are read into the frame's memory.
 @(private = "file")
 faces_bake :: proc(w: ^Window) {
-	w.font_data[0] = font_read(FONT_PLACES[:])
-	w.font_data[1] = font_read(BOLD_PLACES[:])
+	regular := font_read(FONT_PLACES[:], context.temp_allocator)
+	bold := font_read(BOLD_PLACES[:], context.temp_allocator)
 	pixels := make([]u8, LETTERS_SIDE_MOST * LETTERS_SIDE_MOST, context.temp_allocator)
 	for &l, f in w.faces {
-		l.data = w.font_data[1] if FACE_BOLD[f] && w.font_data[1] != nil else w.font_data[0]
+		l.data = bold if FACE_BOLD[f] && bold != nil else regular
 		if l.data == nil {
 			continue
 		}
+		defer l.data = nil
 		size := clamp(i32(FACE_EM[f] * EM_TO_LINE * w.scale + 0.5), LETTERS_LEAST, LETTERS_MOST)
 		for side in ([?]i32{LETTERS_SIDE, LETTERS_SIDE_MOST}) {
 			if letters_bake(&l, size, pixels, side) {
-				l.tex = texture_alpha(w.renderer, pixels[:side * side], side, side)
+				l.tex = texture_alpha(w.renderer, pixels[:side * l.high], side, l.high)
 				break
 			}
 		}
@@ -199,8 +200,6 @@ window_end :: proc(w: ^Window) {
 	sdl.DestroyWindow(w.window)
 	sdl.Quit()
 	free(w.ui)
-	delete(w.font_data[0])
-	delete(w.font_data[1])
 }
 
 KEYS := [?]struct {

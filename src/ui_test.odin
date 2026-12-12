@@ -120,6 +120,10 @@ letters_past_ascii :: proc(t: ^testing.T) {
 	pixels := make([]u8, LETTERS_SIDE * LETTERS_SIDE)
 	defer delete(pixels)
 	testing.expect(t, letters_bake(&l, 18, pixels, LETTERS_SIDE))
+	testing.expect(t, l.high > 0 && l.high < LETTERS_SIDE) // 18 px letters leave rows unused
+	for b in l.chars {
+		testing.expect(t, i32(b.y1) <= l.high)
+	}
 	q := letters_width(mu.Font(&l), "?")
 	testing.expect(t, letters_width(mu.Font(&l), "é") > 0)
 	testing.expect(t, letters_width(mu.Font(&l), "Жизнь") > 0)

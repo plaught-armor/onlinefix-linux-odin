@@ -36,10 +36,11 @@ LETTER_RANGES := [?][2]rune {
 }
 
 Letters :: struct {
-	data:  []u8, // the font file
+	data:  []u8, // the font file, set only while baking
 	size:  i32, // a line's height in pixels
 	base:  i32, // the base line, from the line's top
-	side:  i32, // the baked picture's width and height
+	side:  i32, // the baked picture's width
+	high:  i32, // its rows the letters use, from the top: the rest stays out of the texture
 	chars: [LETTER_COUNT]stbtt.packedchar,
 	tex:   ^sdl.Texture, // the baked letters as the window draws them
 }
@@ -110,16 +111,16 @@ font_known :: proc(data: []u8) -> bool {
 }
 
 // The first font of places there is, or nil.
-font_read :: proc(places: []string) -> []u8 {
+font_read :: proc(places: []string, allocator := context.allocator) -> []u8 {
 	for place in places {
-		got, err := os.read_entire_file(place, context.allocator)
+		got, err := os.read_entire_file(place, allocator)
 		if err != nil {
 			continue
 		}
 		if font_known(got) {
 			return got
 		}
-		delete(got)
+		delete(got, allocator)
 	}
 	return nil
 }
@@ -193,7 +194,9 @@ letters_bake :: proc(l: ^Letters, size: i32, pixels: []u8, side: i32) -> bool {
 		}
 	}
 	up, down: f32
+	next.high = 1
 	for &b, i in next.chars {
+		next.high = max(next.high, i32(b.y1))
 		if i < LETTER_ASCII {
 			up = max(up, -b.yoff)
 			down = max(down, f32(b.y1 - b.y0) + b.yoff)
@@ -202,6 +205,7 @@ letters_bake :: proc(l: ^Letters, size: i32, pixels: []u8, side: i32) -> bool {
 			b.xadvance = max(f32(i32(b.xadvance + 0.5)), 1)
 		}
 	}
+	assert(next.high <= side)
 	next.size, next.side = size, side
 	next.base = i32(up) + max(size - i32(up + down), 0) / 2
 	l^ = next
