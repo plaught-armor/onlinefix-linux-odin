@@ -142,9 +142,10 @@ switch_row :: proc(w: ^Window, key: string, row: mu.Rect, label: string, state: 
 // A text box in a dark well with an edge, so it reads as a place to
 // type; the edge turns the accent color under the mouse and while typed
 // in. well is the whole well; radius rounds it. placeholder shows,
-// dimmed, while it is empty and not typed in. True when Enter was
-// pressed in it.
-entry :: proc(w: ^Window, f: ^Field, well: mu.Rect, placeholder := "", center := false, radius: i32 = -1) -> (submit: bool) {
+// dimmed, while it is empty and not typed in. trail keeps that many
+// pixels at the well's right free of text, for a button in it. True
+// when Enter was pressed in it.
+entry :: proc(w: ^Window, f: ^Field, well: mu.Rect, placeholder := "", center := false, radius: i32 = -1, trail: i32 = 0) -> (submit: bool) {
 	ctx := w.ui
 	id := mu.get_id(ctx, uintptr(f))
 	round := radius >= 0 ? radius : px(w, FIELD_RADIUS)
@@ -155,9 +156,9 @@ entry :: proc(w: ^Window, f: ^Field, well: mu.Rect, placeholder := "", center :=
 	// r's right edge; a clip padding in from both sides keeps the two
 	// margins the same when the text is longer than the box.
 	inset := max(px(w, 6), round / 2)
-	r := mu.Rect{well.x + inset, well.y, well.w - 2 * inset, well.h}
+	r := mu.Rect{well.x + inset, well.y, well.w - 2 * inset - trail, well.h}
 	margin := inset + ctx.style.padding
-	mu.push_clip_rect(ctx, {well.x + margin, well.y, well.w - 2 * margin, well.h})
+	mu.push_clip_rect(ctx, {well.x + margin, well.y, well.w - 2 * margin - trail, well.h})
 	defer mu.pop_clip_rect(ctx)
 	opt := mu.Options{.NO_FRAME}
 	if center {
@@ -182,15 +183,30 @@ entry :: proc(w: ^Window, f: ^Field, well: mu.Rect, placeholder := "", center :=
 	return
 }
 
+ENTRY_MARGIN :: 8
+ENTRY_HIGH :: 26
+#assert(ROW_HIGH - ENTRY_HIGH - ENTRY_MARGIN >= 24) // room for the label
+
 // A box row with a label over a text box. The box sits ENTRY_MARGIN in
 // from the row's sides and foot, and the label starts where its text does.
-entry_row :: proc(w: ^Window, row: mu.Rect, label: string, f: ^Field, placeholder := "") -> bool {
-	ENTRY_MARGIN :: 8
-	ENTRY_HIGH :: 26
-	#assert(ROW_HIGH - ENTRY_HIGH - ENTRY_MARGIN >= 24) // room for the label
+entry_row :: proc(w: ^Window, row: mu.Rect, label: string, f: ^Field, placeholder := "", trail: i32 = 0) -> bool {
 	write(w, .Regular, tr(label), {row.x + px(w, ROW_TEXT), row.y + px(w, 6), row.w - px(w, 2 * ROW_TEXT), px(w, 18)}, ROW_LABEL)
-	well := mu.Rect{row.x + px(w, ENTRY_MARGIN), row.y + row.h - px(w, ENTRY_MARGIN + ENTRY_HIGH), row.w - px(w, 2 * ENTRY_MARGIN), px(w, ENTRY_HIGH)}
-	return entry(w, f, well, placeholder)
+	return entry(w, f, entry_well(w, row), placeholder, trail = trail)
+}
+
+@(private = "file")
+entry_well :: proc(w: ^Window, row: mu.Rect) -> mu.Rect {
+	return {row.x + px(w, ENTRY_MARGIN), row.y + row.h - px(w, ENTRY_MARGIN + ENTRY_HIGH), row.w - px(w, 2 * ENTRY_MARGIN), px(w, ENTRY_HIGH)}
+}
+
+// An entry_row for a folder, with a folder button at the right end of
+// its text box that opens a folder dialog. True when it was pressed.
+folder_row :: proc(w: ^Window, key: string, row: mu.Rect, label: string, f: ^Field, placeholder := "") -> (browse: bool) {
+	side := px(w, ENTRY_HIGH - 4)
+	entry_row(w, row, label, f, placeholder, side + px(w, 2))
+	well := entry_well(w, row)
+	b := mu.Rect{well.x + well.w - px(w, 2) - side, well.y + px(w, 2), side, side}
+	return icon_button(w, key, b, .Folder, 14, {FIELD, LIST_HOVER}, px(w, FIELD_RADIUS - 2))
 }
 
 // A text box in a rounded pill.

@@ -697,7 +697,9 @@ form_launcher :: proc(w: ^Window) {
 	case .Paths:
 		heading(w, "Default base paths", 0, PAGE_HEAD, 656, 20)
 		for p, i in LAUNCHER_PATHS {
-			entry_row(w, box_row(w, PAGE_X, PAGE_TOP, PAGE_WIDE, i, len(LAUNCHER_PATHS)), p.label, &f.fields[p.field], tr("Launcher default"))
+			if folder_row(w, p.key, box_row(w, PAGE_X, PAGE_TOP, PAGE_WIDE, i, len(LAUNCHER_PATHS)), p.label, &f.fields[p.field], tr("Launcher default")) {
+				dialog_open_path(w, i)
+			}
 		}
 	case .Protons:
 		form_protons(w)

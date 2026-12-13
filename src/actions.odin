@@ -448,13 +448,14 @@ Dialog_Target :: enum {
 	Run,
 	Add_Folder, // the folder of a game to add
 	Fix_Repair, // a fix repair archive for the game, see repair.odin
+	Launcher_Path, // a folder of the launcher settings' Paths tab
 }
 
 // SDL's file dialog answers on a thread of its own: it writes path and
 // then sets done, which the window looks at each frame.
 Dialog :: struct {
 	target:   Dialog_Target, // None when no dialog is open
-	section:  int,
+	section:  int, // the game, or for Launcher_Path the LAUNCHER_PATHS row
 	done:     bool,
 	path:     [DIALOG_PATH_MOST]u8,
 	path_len: int,
@@ -509,6 +510,29 @@ dialog_open :: proc(w: ^Window, target: Dialog_Target) {
 	sdl.ShowOpenFileDialog(dialog_answer, &w.dialog, w.window, filter, 1, nil, false)
 }
 
+// A folder for row i of the Paths tab. It opens in the folder typed
+// there, else in the one the launcher uses now, else in the home folder.
+dialog_open_path :: proc(w: ^Window, i: int) {
+	assert(i >= 0 && i < len(LAUNCHER_PATHS))
+	if w.dialog.target != .None {
+		return
+	}
+	w.dialog.target, w.dialog.section, w.dialog.done = .Launcher_Path, i, false
+	p := LAUNCHER_PATHS[i]
+	tries := [3]string {
+		strings.trim_space(field_text(&w.form.fields[p.field])),
+		launcher_base(w, strings.trim_suffix(p.key, "Path"), context.temp_allocator),
+		w.paths.home,
+	}
+	start: cstring
+	for dir in tries {
+		if start = dialog_start(w, dir); start != nil {
+			break
+		}
+	}
+	sdl.ShowOpenFolderDialog(dialog_answer, &w.dialog, w.window, start, false)
+}
+
 // The folder a dialog opens in, kept in the dialog for SDL's thread, or
 // nil when dir is not a folder.
 @(private = "file")
@@ -550,6 +574,10 @@ dialog_take :: proc(w: ^Window) {
 	case .Fix_Repair:
 		if d.section >= 0 && d.section < len(w.games.sections) {
 			repair_start(w, d.section, path)
+		}
+	case .Launcher_Path:
+		if w.form.kind == .Launcher {
+			field_set(&w.form.fields[LAUNCHER_PATHS[d.section].field], path)
 		}
 	}
 }

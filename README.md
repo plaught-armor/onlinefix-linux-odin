@@ -269,6 +269,11 @@ and needs python3. When an install fails the form says why and what to
 do next; Details opens `umu-install.log` in the same folder, with what
 the package manager said.
 
+The launcher settings' Paths tab sets the folders for downloads,
+installs, Proton builds and prefixes. Type a path, or press the folder
+button at the right end of a box to pick one; an empty box means the
+launcher's own folder under `~/.local/share/OnlineFix Linux Launcher`.
+
 The launcher settings, Defaults tab, hold what a new game starts with.
 Games added earlier keep their own settings. The runtime starts as
 Steam Runtime and Use Steam Overlay starts on, as in the original; a
