@@ -60,8 +60,9 @@ Download `OnlineFix_Launcher-x86_64.AppImage` from a release, then:
   against the sha256 GitHub lists for it, and puts it in place of the
   running file (installed or not); the pill fills as it downloads, and
   Restart then opens the new version.
-  The check asks GitHub at most once an hour. A build from source is
-  never offered one.
+  The check asks GitHub at most once an hour, when the launcher starts;
+  Check for updates in Settings > About asks again at once. A build
+  from source is never offered one.
 
 Requirements:
 

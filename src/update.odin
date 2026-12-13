@@ -69,6 +69,7 @@ Update :: struct {
 	target:   string, // the AppImage file to replace; empty when not one
 	offer:    Update_Offer,
 	checking: bool, // the latest release is being fetched
+	asked:    bool, // the check was asked for: its outcome is told in a toast
 	got:      i64, // bytes downloaded so far, for the pill
 	shown:    time.Time, // when got was last read
 	restart:  bool, // the new AppImage started: the window closes
@@ -194,6 +195,25 @@ update_begin :: proc(w: ^Window) {
 	if fresh || w.shot.path != "" {
 		return
 	}
+	update_fetch(w)
+}
+
+// Asks GitHub for the latest release now, cache or not: the About tab's
+// Check for updates button.
+update_check_now :: proc(w: ^Window) {
+	if w.update.target == "" || w.update.checking || w.update.state != .None {
+		return
+	}
+	w.update.asked = true
+	update_fetch(w)
+	if !w.update.checking {
+		w.update.asked = false
+	}
+}
+
+@(private = "file")
+update_fetch :: proc(w: ^Window) {
+	cache := update_cache_path(w.paths.home, context.temp_allocator)
 	os.make_directory_all(filepath.dir(cache))
 	w.update.checking = helper_start(w, {"sh", "-c", RELEASES_SCRIPT, "ofl-latest", cache, UPDATE_URL}, kind = .Update_Check)
 }
@@ -224,8 +244,18 @@ update_read :: proc(w: ^Window, cache: string) -> (fresh: bool) {
 // The check helper ended.
 update_checked :: proc(w: ^Window, ok: bool) {
 	w.update.checking = false
+	asked := w.update.asked
+	w.update.asked = false
 	if ok {
 		update_read(w, update_cache_path(w.paths.home, context.temp_allocator))
+	}
+	if !asked {
+		return
+	}
+	if !ok {
+		toast(w, "GitHub could not be reached; try again later.")
+	} else if w.update.state == .None {
+		toast(w, "%s is the newest version.", VERSION)
 	}
 }
 

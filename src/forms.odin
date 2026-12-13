@@ -849,10 +849,21 @@ form_about :: proc(w: ^Window) {
 	if icon_button(w, "github", fat(w, 312, 252, 32, 32), .Github, 20, {FORM_BG, LIST_HOVER}, px(w, 16)) {
 		open_link(w, PORT_PAGE)
 	}
-	if form_button(w, "report", fat(w, 248, 300, 160, 32), tr("Report a problem"), .Regular, FLAT_COLORS) {
+	// The AppImage gets Check for updates beside Report a problem; the
+	// pill at the bottom takes over once a release is offered.
+	check := w.update.target != "" && w.update.state == .None
+	report := check ? fat(w, 166, 300, 156, 32) : fat(w, 248, 300, 160, 32)
+	if form_button(w, "report", report, tr("Report a problem"), .Regular, FLAT_COLORS) {
 		form_launcher_save(w)
 		form_open_report(w, -1)
 	}
+	if check {
+		label := w.update.checking ? tr("Checking...") : tr("Check for updates")
+		if form_button(w, "check", fat(w, 334, 300, 156, 32), label, .Regular, FLAT_COLORS, !w.update.checking) {
+			update_check_now(w)
+		}
+	}
+	write(w, .Small, fmt.tprintf(tr("Version %s"), VERSION), fat(w, 0, 344, 656, 18), DIM_TEXT, .Center)
 }
 
 // Writes Launcher.ini and reads the Proton folder again.
