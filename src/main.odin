@@ -13,6 +13,9 @@ import "core:time"
 //   ofl run <game>    starts a game by its name and waits for it; the
 //                     original launcher's desktop shortcuts pass the name
 //                     the same way
+//   ofl --icon <in> <out.png>
+//                     a picture, or a Windows program's icon, as a PNG;
+//                     the art script runs it, see icon.odin
 
 USAGE :: "usage: ofl [list | install | uninstall | run <game> | <game>]"
 
@@ -29,6 +32,9 @@ ofl :: proc(args: []string) -> int {
 	}
 	log_begin(home)
 	defer log_end()
+	if len(args) == 3 && args[0] == "--icon" {
+		return cli_icon(args[1], args[2])
+	}
 	if len(args) == 1 && (args[0] == "install" || args[0] == "uninstall") {
 		return cli_install(home, args[0] == "install")
 	}

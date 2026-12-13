@@ -63,6 +63,9 @@ Download `OnlineFix_Launcher-x86_64.AppImage` from a release, then:
   The check asks GitHub at most once an hour, when the launcher starts;
   Check for updates in Settings > About asks again at once. A build
   from source is never offered one.
+  When the AppImage sits in a folder only root can write (`/opt`,
+  `/usr/local/bin`), the release page opens instead, to download it by
+  hand.
 
 Requirements:
 
@@ -70,6 +73,15 @@ Requirements:
   later).
 - Steam, for its runtime and overlay.
 - A system font such as Noto Sans or DejaVu Sans.
+
+Optional: `unrar` to add `.rar` archives and Fix Repair archives, and
+`winetricks` for the game menu's Winetricks entry. Without them the rest
+works, and the launcher says what is missing when it is needed.
+
+If the AppImage stops at start with an error about FUSE (some minimal
+or immutable systems and containers lack it), run it as
+`./OnlineFix_Launcher-x86_64.AppImage --appimage-extract-and-run install`,
+or set `APPIMAGE_EXTRACT_AND_RUN=1`.
 
 ## Use
 
@@ -93,8 +105,8 @@ It reads the OnlineFix files beside the program:
 - The FreeTP and `ExtraProtection` patches the original makes to the
   fix's ini.
 
-The banner comes from Steam, and the icon from the program itself when
-`curl`, `icoextract` and `ffmpeg` are installed. The folder picker opens
+The banner and icon come from Steam; when Steam has no icon, it is taken
+from the program itself. Only `curl` is needed for either. The folder picker opens
 in `downloadsPath` when it is set.
 
 OnlineFix's Photon `Launcher.exe` (beside `launch_data.of*` or
