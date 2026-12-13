@@ -17,6 +17,8 @@ glibc 2.31 or newer.
   replaced, and warns when a game's fix is missing or was undone.
 - **Per-game prefixes and settings,** with English, Russian and Turkish
   interfaces.
+- **Updates itself:** the AppImage offers a new release in the window and
+  installs it after checking its sha256.
 
 Use it only with games you own. The launcher contains no games, fixes or
 links to them.
@@ -38,8 +40,8 @@ JPHP/DevelNext on Java 8.
 |---|---|
 | ![The game list](docs/games.png) | ![A game's menu](docs/game-menu.png) |
 | The game list | A game's menu |
-| ![A game's Run settings](docs/game-run.png) | ![What new games start with](docs/new-games.png) |
-| A game's Run settings | What new games start with |
+| ![A game's Run settings](docs/game-run.png) | ![The Defaults tab: what new games start with](docs/defaults.png) |
+| A game's Run settings | The Defaults tab: what new games start with |
 
 ## Install
 
@@ -56,7 +58,8 @@ Download `OnlineFix_Launcher-x86_64.AppImage` from a release, then:
 - When a newer release is out, an Update pill shows at the bottom of
   the window. Pressing it downloads the release's AppImage, checks it
   against the sha256 GitHub lists for it, and puts it in place of the
-  running file (installed or not); Restart then opens the new version.
+  running file (installed or not); the pill fills as it downloads, and
+  Restart then opens the new version.
   The check asks GitHub at most once an hour. A build from source is
   never offered one.
 
@@ -170,14 +173,16 @@ Which build a game gets:
 - Only when no GE-Proton is installed at all does Play (or `ofl run`)
   download the newest release first.
 
-The launcher settings' **Proton** tab lists:
+The launcher settings' **Protons** tab lists:
 
 - the launcher's own builds, with Remove. Remove asks again first and
   says how many games use that build.
 - builds found elsewhere.
 - GE-Proton releases not installed anywhere, with Download.
 
-Downloads go to the Proton folder. One cut off by the network keeps its
+Downloads go to the Proton folder. A downloading build's row fills as
+it downloads, with its percent at the right, then shows Unpacking... while
+the archive unpacks. One cut off by the network keeps its
 `.part` file, and the next Download continues from there; Stop throws
 it away. The release list comes from GitHub and is cached for an hour
 in `~/.cache/ofl/ge-releases.json`.
@@ -239,7 +244,8 @@ outside, or needs something the container blocks.
 **Installing umu-launcher.** When `umu-run` is not found, the Runtime
 dropdown (on a game's Run tab, or the Defaults tab) lists "Install
 umu-launcher" in place of umu-launcher. It opens a form that says what
-Install will do on your system, and does it; Done then picks
+Install will do on your system, and does it (the button shows a moving
+band while it works); Done then picks
 umu-launcher as the runtime:
 
 - Arch and systems built on it (Manjaro, EndeavourOS, CachyOS):
@@ -363,11 +369,17 @@ This writes the window's picture after a few frames and closes.
 |---|---|
 | (empty) | the game list |
 | `panel` | the first game's menu |
-| `game`, `launcher`, `remove`, `debug` | that form |
-| `protons`, `flags`, `about` | the launcher form's Proton, Launcher or About tab |
+| `game`, `launcher`, `remove`, `debug`, `umu` | that form |
+| `protons`, `flags`, `about` | the launcher form's Protons, Launcher or About tab |
 | `playing` | the first game's card marked as playing |
+| `report` | the Report form |
+| `crash`, `crash_report` | the first game closed for want of a DLL, and its report |
 
-`OFL_SHOT_ADD=<folder>` opens the add form for that folder instead.
+`OFL_SHOT_TAB=<n>` picks the open form's tab, counted from 0.
+`OFL_SHOT_UMU=<n>` shows the umu-launcher form after an install that
+exited with n. `OFL_SHOT_ADD=<folder>` opens the add form for that
+folder instead. A screenshot run never asks GitHub for anything; run
+as an AppImage, it shows an update only from the cached answer.
 
 ## Problems
 

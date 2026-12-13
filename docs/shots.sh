@@ -31,4 +31,4 @@ shot() { # name, what shows, tab
 shot games "" ""
 shot game-menu panel ""
 shot game-run game 1
-shot new-games launcher 2
+shot defaults launcher 2

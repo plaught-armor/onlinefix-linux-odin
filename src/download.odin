@@ -129,7 +129,7 @@ release_find :: proc(list: []Release, tag: string) -> int {
 // when that is a known release not installed anywhere, or for
 // PROTON_LATEST (or no default) the newest release, only when no build
 // to run it with is installed. A newer release than the one installed
-// is not fetched on Play: the Proton tab downloads it. Empty when
+// is not fetched on Play: the Protons tab downloads it. Empty when
 // nothing is to be downloaded.
 proton_wanted :: proc(p: Paths, name: string, installed: []string, releases: []Release) -> string {
 	chosen := name if name != "" else p.default_proton

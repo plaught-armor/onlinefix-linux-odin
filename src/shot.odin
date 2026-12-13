@@ -12,7 +12,7 @@ import sdl "vendor:sdl3"
 // window draws SHOT_FRAMES frames, writes its picture to the file and
 // closes. OFL_SHOT_SHOW picks what shows: "panel" opens the first
 // game's menu; "game", "launcher", "remove", "debug" and "umu" open that form ("protons"
-// the launcher form's Proton tab) over it, and OFL_SHOT_TAB=<n> the
+// the launcher form's Protons tab) over it, and OFL_SHOT_TAB=<n> the
 // form's tab, counted from 0; "playing" marks the first game as running,
 // with its menu closed; "report" opens the Report form, "crash" tells
 // the first game closed for want of a DLL and "crash_report" opens its
