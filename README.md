@@ -381,7 +381,8 @@ About `package.sh`:
   so OpenGL and the GPU driver (about 50 MB of it) never load. A plain
   `./build.sh` links the system's SDL, which has no such framebuffer on
   Wayland: there the launcher falls back to SDL's OpenGL renderer. On X11
-  every build draws in software.
+  every build draws in software. `SDL_RENDER_DRIVER=opengl ofl` picks the
+  OpenGL renderer by hand, should a compositor not take the framebuffer.
 - It needs zig, cmake, ninja, curl and patch, plus the headers SDL's backends
   build against (wayland, libX11, libxkbcommon, pipewire, ...).
 - It downloads SDL and appimagetool into `build/`.

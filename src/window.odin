@@ -136,8 +136,14 @@ window_begin :: proc(w: ^Window) {
 	if w.window == nil {
 		sdl_fail("no window")
 	}
-	w.renderer = sdl.CreateRenderer(w.window, sdl.SOFTWARE_RENDERER)
-	if w.renderer == nil {
+	// SDL_RENDER_DRIVER, when set, picks the renderer instead (opengl,
+	// say): the way around a compositor the framebuffer does not suit.
+	driver: cstring = sdl.SOFTWARE_RENDERER
+	if os.get_env("SDL_RENDER_DRIVER", context.temp_allocator) != "" {
+		driver = nil
+	}
+	w.renderer = sdl.CreateRenderer(w.window, driver)
+	if w.renderer == nil && driver != nil {
 		w.renderer = sdl.CreateRenderer(w.window, nil)
 	}
 	if w.renderer == nil {
