@@ -141,14 +141,25 @@ pe_arch :: proc(path: string) -> Pe_Arch {
 	return pe_arch_of(head[:max(n, 0)])
 }
 
-// The machine named by a program's first bytes: the MZ header points at
-// the PE signature, which the machine field follows.
-pe_arch_of :: proc(head: []u8) -> Pe_Arch {
+// Where a program's PE header starts in its first bytes: the MZ header
+// points at the PE signature. ok only when the signature and the need
+// bytes from it are all in head.
+pe_header :: proc(head: []u8, need: int) -> (at: int, ok: bool) {
 	if len(head) < 0x40 || head[0] != 'M' || head[1] != 'Z' {
-		return .Unknown
+		return
 	}
-	at := int(endian.unchecked_get_u32le(head[0x3C:]))
-	if at + 6 > len(head) || string(head[at:at + 4]) != "PE\x00\x00" {
+	at = int(endian.unchecked_get_u32le(head[0x3C:]))
+	if at + max(need, 4) > len(head) || string(head[at:at + 4]) != "PE\x00\x00" {
+		return
+	}
+	return at, true
+}
+
+// The machine named by a program's first bytes: the machine field
+// follows the PE signature.
+pe_arch_of :: proc(head: []u8) -> Pe_Arch {
+	at, ok := pe_header(head, 6)
+	if !ok {
 		return .Unknown
 	}
 	switch endian.unchecked_get_u16le(head[at + 4:]) {

@@ -2,9 +2,9 @@
 # Builds build/OnlineFix_Launcher-x86_64.AppImage: one file to run, like the
 # original's release, on any x86_64 distro with glibc 2.31 or newer.
 #
-# ofl and the SDL3 it bundles are linked by `zig cc` against glibc 2.31,
-# so the AppImage does not need the newer glibc of the machine it was
-# built on. SDL3 is built from source once and kept in build/sdl3; its
+# ofl is linked by `zig cc` against glibc 2.31, so the AppImage does not
+# need the newer glibc of the machine it was built on. SDL3 is built from
+# source once, kept in build/sdl3 and linked into ofl statically; its
 # video backends (Wayland, X11, ...) are loaded from
 # the user's system at run time, as SDL always does.
 #
@@ -20,7 +20,7 @@ GLIBC=2.31
 TOOL_URL=https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
 SDL_URL=https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz
 
-for need in odin zig cmake ninja curl objdump strip; do
+for need in odin zig cmake ninja curl objdump; do
 	command -v "$need" >/dev/null || {
 		echo "package.sh: $need not found" >&2
 		exit 1
@@ -61,21 +61,30 @@ chmod +x "$zcc"
 sdl_src=build/sdl3/SDL3-$SDL_VERSION
 # The launcher only draws a window: audio, input devices, the GPU API and
 # the rest are left out of the bundled SDL to keep the AppImage small.
-sdl_out=build/sdl3/b-$SDL_VERSION-video
-if ! [ -f "$sdl_out/libSDL3.so.0" ]; then
+# SDL is linked into ofl statically, its dynamic API turned off, so the
+# linker drops what the launcher never calls.
+sdl_out=build/sdl3/b-$SDL_VERSION-static
+if ! [ -f "$sdl_out/libSDL3.a" ]; then
 	if ! [ -d "$sdl_src" ]; then
 		echo "downloading SDL $SDL_VERSION from $SDL_URL"
 		curl -fL -o "$sdl_src.tar.gz.part" "$SDL_URL"
 		mv "$sdl_src.tar.gz.part" "$sdl_src.tar.gz"
 		tar xzf "$sdl_src.tar.gz" -C build/sdl3
 	fi
+	# SDL only lets its dynamic API be turned off by editing its header.
+	sed -i 's/^#define SDL_DYNAMIC_API 1$/#define SDL_DYNAMIC_API 0/' "$sdl_src/src/dynapi/SDL_dynapi.h"
+	grep -q '^#define SDL_DYNAMIC_API 0$' "$sdl_src/src/dynapi/SDL_dynapi.h"
 	# The system's headers come after zig's glibc ones, for the backends'.
-	CC=$zcc CFLAGS="-idirafter /usr/include" cmake -S "$sdl_src" -B "$sdl_out" -G Ninja \
-		-DCMAKE_BUILD_TYPE=MinSizeRel -DSDL_SHARED=ON -DSDL_STATIC=OFF \
+	CC=$zcc CFLAGS="-idirafter /usr/include -ffunction-sections -fdata-sections" \
+	cmake -S "$sdl_src" -B "$sdl_out" -G Ninja \
+		-DCMAKE_BUILD_TYPE=MinSizeRel -DSDL_SHARED=OFF -DSDL_STATIC=ON \
 		-DSDL_TESTS=OFF -DSDL_EXAMPLES=OFF -DSDL_TEST_LIBRARY=OFF \
 		-DSDL_AUDIO=OFF -DSDL_JOYSTICK=OFF -DSDL_HAPTIC=OFF -DSDL_HIDAPI=OFF \
 		-DSDL_SENSOR=OFF -DSDL_CAMERA=OFF -DSDL_POWER=OFF -DSDL_TRAY=OFF \
-		-DSDL_GPU=OFF -DSDL_RENDER_GPU=OFF -DSDL_VULKAN=OFF -DSDL_RENDER_VULKAN=OFF >/dev/null
+		-DSDL_GPU=OFF -DSDL_RENDER_GPU=OFF -DSDL_VULKAN=OFF -DSDL_RENDER_VULKAN=OFF \
+		-DSDL_OPENGLES=OFF -DSDL_KMSDRM=OFF -DSDL_OFFSCREEN=OFF -DSDL_DUMMYVIDEO=OFF \
+		-DSDL_LIBUDEV=OFF -DSDL_X11_XTEST=OFF -DSDL_X11_XSCRNSAVER=OFF \
+		-DSDL_X11_XSHAPE=OFF -DSDL_X11_XDBE=OFF >/dev/null
 	ninja -C "$sdl_out"
 fi
 
@@ -86,29 +95,25 @@ version=$(git describe --tags --always --dirty 2>/dev/null || echo 0.1.0)
 odin build src -build-mode:obj -out:"$objs/ofl.o" -define:OFL_VERSION="$version" -o:size -vet -strict-style -warnings-as-errors
 "$zcc" -O2 -c packaging/glibc_compat.c -o "$objs/glibc_compat.o"
 stb=$(odin root)/vendor/stb/lib
-"$zcc" "$objs"/*.o -o build/ofl-portable -L"$sdl_out" -lSDL3 \
+"$zcc" "$objs"/*.o -o build/ofl-portable "$sdl_out/libSDL3.a" \
 	"$stb/stb_image.a" "$stb/stb_image_resize.a" "$stb/stb_image_write.a" "$stb/stb_truetype.a" \
-	-lm -lc -pie -Wl,-z,now -Wl,-z,relro -s
+	-lm -lc -ldl -lpthread -pie -Wl,-z,now -Wl,-z,relro -Wl,--gc-sections -s
 rm -rf "$objs"
 
 # Refuse a build that still needs a newer glibc than the one aimed at.
 newest() {
 	objdump -T "$1" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1
 }
-for f in build/ofl-portable "$sdl_out/libSDL3.so.0"; do
-	v=$(newest "$f")
-	if [ "$(printf '%s\n%s\n' "$v" "$GLIBC" | sort -V | tail -1)" != "$GLIBC" ]; then
-		echo "package.sh: $f needs glibc $v, newer than $GLIBC" >&2
-		exit 1
-	fi
-done
+v=$(newest build/ofl-portable)
+if [ "$(printf '%s\n%s\n' "$v" "$GLIBC" | sort -V | tail -1)" != "$GLIBC" ]; then
+	echo "package.sh: ofl needs glibc $v, newer than $GLIBC" >&2
+	exit 1
+fi
 
 app=build/AppDir
 rm -rf "$app"
-mkdir -p "$app/usr/bin" "$app/usr/lib"
+mkdir -p "$app/usr/bin"
 cp build/ofl-portable "$app/usr/bin/ofl"
-cp -L "$sdl_out/libSDL3.so.0" "$app/usr/lib/libSDL3.so.0"
-strip "$app/usr/lib/libSDL3.so.0"
 cp assets/img/game.png "$app/ofl.png"
 cat > "$app/ofl.desktop" <<'EOF'
 [Desktop Entry]
@@ -118,13 +123,7 @@ Exec=ofl
 Icon=ofl
 Categories=Game;
 EOF
-cat > "$app/AppRun" <<'EOF'
-#!/bin/sh
-here=$(dirname "$(readlink -f "$0")")
-export LD_LIBRARY_PATH="$here/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-exec "$here/usr/bin/ofl" "$@"
-EOF
-chmod +x "$app/AppRun"
+ln -s usr/bin/ofl "$app/AppRun"
 
 out=build/OnlineFix_Launcher-x86_64.AppImage
 # The strongest zstd level, over 1 MiB blocks, for the smallest file.

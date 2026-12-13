@@ -75,11 +75,8 @@ icon_bytes :: proc(path: string) -> (image, mask: []u8, ok: bool) {
 // The largest icon of the first icon group in a program's resources.
 @(private = "file")
 pe_icon :: proc(f: ^os.File, head: []u8) -> (image, mask: []u8, ok: bool) {
-	if len(head) < 0x40 {
-		return
-	}
-	at := int(endian.unchecked_get_u32le(head[0x3C:]))
-	if at < 0 || at + 24 > len(head) || string(head[at:at + 4]) != "PE\x00\x00" {
+	at, found := pe_header(head, 24)
+	if !found {
 		return
 	}
 	sections := int(endian.unchecked_get_u16le(head[at + 6:]))

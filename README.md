@@ -372,13 +372,13 @@ Needs Odin (with `vendor:sdl3`, `vendor:microui`, `vendor:stb`) and SDL3.
 
 About `package.sh`:
 
-- It builds SDL3 from source once, then links it and ofl against glibc
-  2.31 with `zig cc`. It refuses a result that needs a newer glibc.
+- It builds SDL3 from source once and links it into ofl statically,
+  against glibc 2.31 with `zig cc`. It refuses a result that needs a newer glibc.
 - It needs zig, cmake, ninja and curl, plus the headers SDL's backends
   build against (wayland, libX11, libxkbcommon, pipewire, ...).
 - It downloads SDL and appimagetool into `build/`.
-- Fonts and SDL's video and audio backends come from the user's system
-  at run time.
+- Fonts and SDL's video backends come from the user's system at run
+  time.
 
 ### Screenshots without a desktop
 
