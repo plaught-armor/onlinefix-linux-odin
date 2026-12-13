@@ -11,7 +11,8 @@
 # Needs: odin, zig, cmake, ninja, curl, and the development headers SDL's
 # backends are built against (wayland, libX11, libxkbcommon, ...).
 # appimagetool is taken from PATH or build/tools, and downloaded there
-# when neither has it.
+# when neither has it. The AppImage runtime is a lean one built once by
+# packaging/runtime.sh into build/runtime; see there for what it needs.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -125,9 +126,12 @@ Categories=Game;
 EOF
 ln -s usr/bin/ofl "$app/AppRun"
 
+[ -f build/runtime/runtime ] || ./packaging/runtime.sh
+
 out=build/OnlineFix_Launcher-x86_64.AppImage
 # The strongest zstd level, over 1 MiB blocks, for the smallest file.
-ARCH=x86_64 "$tool" --appimage-extract-and-run -n --comp=zstd \
+ARCH=x86_64 "$tool" --appimage-extract-and-run -n \
+	--runtime-file build/runtime/runtime --comp=zstd \
 	--mksquashfs-opt=-Xcompression-level --mksquashfs-opt=22 \
 	--mksquashfs-opt=-b --mksquashfs-opt=1048576 "$app" "$out"
 rm -rf "$app" build/ofl-portable

@@ -377,6 +377,10 @@ About `package.sh`:
 - It needs zig, cmake, ninja and curl, plus the headers SDL's backends
   build against (wayland, libX11, libxkbcommon, pipewire, ...).
 - It downloads SDL and appimagetool into `build/`.
+- It puts a lean AppImage runtime in front of the launcher, built once by
+  `packaging/runtime.sh`: AppImage's own runtime, with zstd as its only
+  decompressor, about 340 KB instead of 945 KB. That needs meson,
+  autoconf, automake, libtool, make and patch as well.
 - Fonts and SDL's video backends come from the user's system at run
   time.
 
