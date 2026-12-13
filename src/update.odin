@@ -282,7 +282,7 @@ update_done :: proc(w: ^Window, code: i32) {
 	case .Read_Only:
 		// Put in place by root (/opt, /usr/local/bin): the release page
 		// opens so it can be fetched by hand.
-		toast(w, "%s cannot be written; the release page was opened to download it.", filepath.dir(w.update.target))
+		toast(w, "%s is read-only; release page opened. Keep the launcher in a folder you can write.", filepath.dir(w.update.target))
 		open_link(w, PORT_PAGE + "/releases/latest")
 	case .Bad_File:
 		toast(w, "The download did not match the release; the update was not installed.")

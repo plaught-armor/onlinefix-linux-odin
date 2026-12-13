@@ -300,7 +300,7 @@ TR_TEXTS := [?][2]string {
 	{"Updating: %d%%", "Güncelleniyor: %d%%"},
 	{"Restart", "Yeniden başlat"},
 	{"%s is installed; restart to use it.", "%s kuruldu; kullanmak için yeniden başlatın."},
-	{"%s cannot be written; the release page was opened to download it.", "%s yazılamıyor; indirmek için sürüm sayfası açıldı."},
+	{"%s is read-only; release page opened. Keep the launcher in a folder you can write.", "%s salt okunur; sürüm sayfası açıldı. Başlatıcıyı yazabildiğiniz bir klasörde tutun."},
 	{"The download did not match the release; the update was not installed.", "İndirilen dosya sürümle eşleşmiyor; güncelleme kurulmadı."},
 	{"Close the game first.", "Önce oyunu kapatın."},
 	{"Unpacking...", "Açılıyor..."},

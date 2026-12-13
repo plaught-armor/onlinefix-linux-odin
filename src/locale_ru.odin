@@ -298,7 +298,7 @@ RU_TEXTS := [?][2]string {
 	{"Updating: %d%%", "Обновление: %d%%"},
 	{"Restart", "Перезапустить"},
 	{"%s is installed; restart to use it.", "%s установлен; перезапустите, чтобы использовать его."},
-	{"%s cannot be written; the release page was opened to download it.", "Папка %s недоступна для записи; открыта страница релиза, чтобы скачать его."},
+	{"%s is read-only; release page opened. Keep the launcher in a folder you can write.", "Папка %s только для чтения; открыта страница релиза. Храните лаунчер в папке, доступной для записи."},
 	{"The download did not match the release; the update was not installed.", "Загруженный файл не совпадает с релизом; обновление не установлено."},
 	{"Close the game first.", "Сначала закройте игру."},
 	{"Unpacking...", "Распаковка..."},
