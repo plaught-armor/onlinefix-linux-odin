@@ -28,6 +28,8 @@ Helper_Kind :: enum {
 	Report_Send, // gh sends a report
 	Umu, // fetches umu-launcher, see umu.odin
 	Repair, // applies a fix repair, see repair.odin
+	Update_Check, // fetches the port's latest release, see update.odin
+	Update, // downloads it over the AppImage
 }
 
 // A program started for the user, reaped each frame so none is left a
@@ -89,6 +91,10 @@ helpers_reap :: proc(w: ^Window) {
 			umu_installed(w, err == nil && state.exited ? i32(state.exit_code) : -1)
 		case .Repair:
 			repair_done(w, ok)
+		case .Update_Check:
+			update_checked(w, ok)
+		case .Update:
+			update_done(w, err == nil && state.exited ? i32(state.exit_code) : -1)
 		}
 	}
 }

@@ -89,6 +89,7 @@ Window :: struct {
 	shot:        Shot, // see shot.odin
 	get:         Proton_Get, // see download.odin
 	umu:         Umu, // see umu.odin
+	update:      Update, // see update.odin
 }
 
 // Shows a short message at the bottom of the window for TOAST_TIME, and
@@ -185,6 +186,7 @@ face_bake :: proc(w: ^Window, f: Face) {
 @(private = "file")
 window_end :: proc(w: ^Window) {
 	download_end(w)
+	update_end(w)
 	crash_free(&w.crash)
 	report_free(&w.report)
 	adding_clear(&w.adding)
@@ -388,6 +390,7 @@ window_frame :: proc(w: ^Window) -> (quit: bool) {
 	add_watch(w)
 	helpers_reap(w)
 	proton_get_watch(w)
+	update_watch(w)
 	window_typing(w)
 	w.escape = false
 	if w.moving {
@@ -396,7 +399,7 @@ window_frame :: proc(w: ^Window) -> (quit: bool) {
 			sdl.DelayPrecise(u64(FRAME_SHORTEST - spent))
 		}
 	}
-	return w.shot.done
+	return w.shot.done || w.update.restart
 }
 
 // Opens the window; returns when it is closed. A game still running
@@ -415,6 +418,7 @@ window :: proc(games, launcher: ^Ini, paths: Paths, installed: []string) -> int 
 	actions_begin(&w)
 	releases_begin(&w)
 	shot_begin(&w)
+	update_begin(&w)
 	if len(installed) == 0 {
 		toast(&w, "No Proton build is in %s.", paths.protons)
 	}

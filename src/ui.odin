@@ -302,7 +302,8 @@ pill :: proc(w: ^Window, key, label: string, pic: Picture, r: mu.Rect, sides: Si
 	return pressed
 }
 
-// Settings at the bottom left, Add game at the bottom right.
+// Settings at the bottom left, Add game at the bottom right, and an
+// update between them when there is one.
 @(private = "file")
 ui_bottom :: proc(w: ^Window, live: bool) {
 	alpha := 1 - w.slide
@@ -317,6 +318,13 @@ ui_bottom :: proc(w: ^Window, live: bool) {
 	}
 	if pill(w, "add", "Add game", .Add, add, .All, {ACCENT, ACCENT_HOVER}, live, alpha) {
 		dialog_open(w, .Add_Folder)
+	}
+	if label := update_label(w); label != "" {
+		wide := px(w, 200)
+		r := mu.Rect{(w.size.x - wide) / 2, y, wide, px(w, 48)}
+		if pill(w, "update", label, .Download, r, .All, {PILL, PILL_HOVER}, live && w.update.state != .Getting, alpha) {
+			update_pressed(w)
+		}
 	}
 }
 

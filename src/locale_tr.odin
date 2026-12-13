@@ -288,4 +288,12 @@ TR_TEXTS := [?][2]string {
 	// Dropping a game on the window.
 	{"Close the open form first.", "Önce açık formu kapatın."},
 	{"%s is already in the list from this folder.", "%s bu klasörden zaten listede."},
+	// Updating the launcher.
+	{"Update to %s", "%s sürümüne güncelle"},
+	{"Updating: %d%%", "Güncelleniyor: %d%%"},
+	{"Restart", "Yeniden başlat"},
+	{"%s is installed; restart to use it.", "%s kuruldu; kullanmak için yeniden başlatın."},
+	{"%s cannot be written; the update was not installed.", "%s yazılamıyor; güncelleme kurulmadı."},
+	{"The download did not match the release; the update was not installed.", "İndirilen dosya sürümle eşleşmiyor; güncelleme kurulmadı."},
+	{"Close the game first.", "Önce oyunu kapatın."},
 }

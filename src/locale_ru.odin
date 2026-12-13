@@ -286,4 +286,12 @@ RU_TEXTS := [?][2]string {
 	// Dropping a game on the window.
 	{"Close the open form first.", "Сначала закройте открытую форму."},
 	{"%s is already in the list from this folder.", "%s уже есть в списке из этой папки."},
+	// Updating the launcher.
+	{"Update to %s", "Обновить до %s"},
+	{"Updating: %d%%", "Обновление: %d%%"},
+	{"Restart", "Перезапустить"},
+	{"%s is installed; restart to use it.", "%s установлен; перезапустите, чтобы использовать его."},
+	{"%s cannot be written; the update was not installed.", "Нельзя записать в %s; обновление не установлено."},
+	{"The download did not match the release; the update was not installed.", "Загруженный файл не совпадает с релизом; обновление не установлено."},
+	{"Close the game first.", "Сначала закройте игру."},
 }

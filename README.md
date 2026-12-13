@@ -53,6 +53,12 @@ Download `OnlineFix_Launcher-x86_64.AppImage` from a release, then:
 - `ofl uninstall` removes it again. Games, prefixes and Proton builds
   are kept.
 - The AppImage also runs in place without installing.
+- When a newer release is out, an Update pill shows at the bottom of
+  the window. Pressing it downloads the release's AppImage, checks it
+  against the sha256 GitHub lists for it, and puts it in place of the
+  running file (installed or not); Restart then opens the new version.
+  The check asks GitHub at most once an hour. A build from source is
+  never offered one.
 
 Requirements:
 
