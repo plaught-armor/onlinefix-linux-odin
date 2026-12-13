@@ -380,15 +380,30 @@ protons_reload :: proc(w: ^Window) {
 	delete(old)
 }
 
-// Removes one of the launcher's own builds; only a folder right under
-// its Proton folder.
-proton_remove :: proc(w: ^Window, dir: string) {
+// Whether the build dir is the user's to remove from the launcher: a
+// folder, or a link to one, right under the launcher's Proton folder or
+// Steam's compatibilitytools.d. Both hold only builds someone put there,
+// so a GE-Proton another program downloaded can go as well; Steam's own
+// Protons, under its libraries, and the system's stay.
+proton_removable :: proc(p: Paths, dir: string) -> bool {
 	clean, _ := filepath.clean(dir, context.temp_allocator)
-	root, _ := filepath.clean(w.paths.protons, context.temp_allocator)
-	if root == "/" || filepath.dir(clean) != root || clean == root {
+	roots := [2]string{p.protons, path_join({p.steam, "compatibilitytools.d"}, context.temp_allocator)}
+	for root in roots {
+		r, _ := filepath.clean(root, context.temp_allocator)
+		if root != "" && r != "/" && r != "." && clean != r && filepath.dir(clean) == r {
+			return true
+		}
+	}
+	return false
+}
+
+// Removes a build proton_removable allows.
+proton_remove :: proc(w: ^Window, dir: string) {
+	if !proton_removable(w.paths, dir) {
 		toast(w, "%s is not the launcher's to remove.", dir)
 		return
 	}
+	clean, _ := filepath.clean(dir, context.temp_allocator)
 	if err := tree_remove(clean); err != nil {
 		toast(w, "%s cannot be removed: %v", clean, err)
 	}

@@ -173,11 +173,15 @@ Which build a game gets:
 - Only when no GE-Proton is installed at all does Play (or `ofl run`)
   download the newest release first.
 
-The launcher settings' **Protons** tab lists:
+The launcher settings' **Protons** tab sets the default build for new
+games, then lists:
 
-- the launcher's own builds, with Remove. Remove asks again first and
-  says how many games use that build.
-- builds found elsewhere.
+- the builds in the launcher's Proton folder or in Steam's
+  `compatibilitytools.d` (where ProtonUp-Qt and the like put them), with
+  Remove. Remove asks again first and says how many games use that
+  build.
+- builds found elsewhere (Steam's own Protons, the system's, Heroic's,
+  Lutris's), which stay.
 - GE-Proton releases not installed anywhere, with Download.
 
 Downloads go to the Proton folder. A downloading build's row fills as

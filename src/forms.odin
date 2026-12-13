@@ -675,30 +675,47 @@ form_game_save :: proc(w: ^Window) -> bool {
 	return true
 }
 
+// Every launcher tab but About: a heading at the top, then a column
+// of PAGE_WIDE in the form's middle.
+PAGE_X :: 88
+PAGE_WIDE :: 480
+PAGE_HEAD :: 18
+PAGE_TOP :: 46
+#assert(2 * PAGE_X + PAGE_WIDE == 656)
+
+// A box row's dropdown, as wide as wide, in the row's middle and its
+// right side lined up with a switch's in the rows under it.
+row_control :: proc(w: ^Window, row: mu.Rect, wide: f32) -> mu.Rect {
+	side := (row.h - px(w, 20)) / 2
+	return {row.x + row.w - side - px(w, wide), row.y + (row.h - px(w, 30)) / 2, px(w, wide), px(w, 30)}
+}
+
 @(private = "file")
 form_launcher :: proc(w: ^Window) {
 	f := &w.form
 	switch f.launcher_tab {
 	case .Paths:
-		heading(w, "Default base paths", 0, 46, 656, 32)
+		heading(w, "Default base paths", 0, PAGE_HEAD, 656, 20)
 		for p, i in LAUNCHER_PATHS {
-			entry_row(w, box_row(w, 160, 79, 336, i, len(LAUNCHER_PATHS)), p.label, &f.fields[p.field], tr("Launcher default"))
+			entry_row(w, box_row(w, PAGE_X, PAGE_TOP, PAGE_WIDE, i, len(LAUNCHER_PATHS)), p.label, &f.fields[p.field], tr("Launcher default"))
 		}
 	case .Protons:
 		form_protons(w)
 	case .Defaults:
-		heading(w, "What new games start with", 0, 18, 656, 20)
-		row := box_row(w, 88, 46, 480, 0, 1)
-		label_hint(w, row, {row.x + px(w, ROW_TEXT), row.y, row.w - px(w, ROW_TEXT + 190 + 14 + 16), row.h}, "Runtime", runtime_hint(w))
-		runtime_combo(w, {row.x + row.w - px(w, 14 + 190), row.y + (row.h - px(w, 30)) / 2, px(w, 190), px(w, 30)}, FORM_BG)
-		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.Defaults, 88, 116, 480, f.runtime)
+		heading(w, "What new games start with", 0, PAGE_HEAD, 656, 20)
+		row := box_row(w, PAGE_X, PAGE_TOP, PAGE_WIDE, 0, 1)
+		combo := row_control(w, row, 190)
+		label_hint(w, row, {row.x + px(w, ROW_TEXT), row.y, combo.x - px(w, 16) - row.x - px(w, ROW_TEXT), row.h}, "Runtime", runtime_hint(w))
+		runtime_combo(w, combo, FORM_BG)
+		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.Defaults, PAGE_X, PAGE_TOP + ROW_HIGH + 12, PAGE_WIDE, f.runtime)
 		if f.umu_ask {
 			f.umu_ask = false
 			form_launcher_save(w)
 			umu_form_open(w, .Launcher, -1, true)
 		}
 	case .Launcher:
-		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.Launcher, 88, 92, 480)
+		heading(w, "How the launcher behaves", 0, PAGE_HEAD, 656, 20)
+		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.Launcher, PAGE_X, PAGE_TOP, PAGE_WIDE)
 	case .About:
 		form_about(w)
 	}
@@ -712,13 +729,15 @@ form_launcher :: proc(w: ^Window) {
 @(private = "file")
 form_protons :: proc(w: ^Window) {
 	f := &w.form
-	write(w, .Bold, tr("Default Proton for new games:"), fat(w, 28, 28, 266, 26), WHITE)
-	r := fat(w, 298, 29, 216, 26)
-	if combo(w, "default", r, proton_shown(&f.fields[.Default_Proton], "None")) {
+	heading(w, "Proton builds", 0, PAGE_HEAD, 656, 20)
+	row := box_row(w, PAGE_X, PAGE_TOP, PAGE_WIDE, 0, 1)
+	r := row_control(w, row, 190)
+	label_hint(w, row, {row.x + px(w, ROW_TEXT), row.y, r.x - px(w, 16) - row.x - px(w, ROW_TEXT), row.h}, "Default Proton", "New games run with this build.")
+	if combo(w, "default", r, proton_shown(&f.fields[.Default_Proton], "None"), FORM_BG) {
 		drop_open(w, .Default_Proton, r)
 	}
-	hline(w, 28, 62, 606)
-	form_protons_list(w, fat(w, 28, 71, 606, 260))
+	top: f32 = PAGE_TOP + ROW_HIGH + 12
+	form_protons_list(w, fat(w, PAGE_X, top, PAGE_WIDE, 330 - top))
 	write(w, .Small, tr(PROTONS_NOTE), fat(w, 0, 336, 656, 20), DIM_TEXT, .Center)
 }
 
@@ -743,7 +762,7 @@ form_protons_list :: proc(w: ^Window, list: mu.Rect) {
 	defer mu.pop_clip_rect(ctx)
 	row := mu.Rect{list.x + pad, list.y + pad - i32(f.list_scroll), list.w - 2 * pad, row_high}
 	for dir, i in w.installed {
-		own := filepath.dir(dir) == w.paths.protons
+		own := proton_removable(w.paths, dir)
 		asking := own && f.remove_ask == i
 		note := own ? "" : tr("found")
 		if asking {

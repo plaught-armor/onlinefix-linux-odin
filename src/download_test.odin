@@ -126,3 +126,29 @@ steam_id_check :: proc(t: ^testing.T) {
 	testing.expect(t, !steam_id_valid("1;rm -rf"))
 	testing.expect(t, !steam_id_valid("1234567890123"))
 }
+
+@(test)
+protons_removable_only_in_their_folders :: proc(t: ^testing.T) {
+	p := Paths {
+		protons = "/l/protons",
+		steam   = "/h/.steam/steam",
+	}
+	yes := [?]string{"/l/protons/GE-Proton11-18", "/l/protons/link/", "/h/.steam/steam/compatibilitytools.d/GE-Proton11-11"}
+	no := [?]string {
+		"/l/protons",
+		"/l/protons/GE-Proton11-18/files",
+		"/l/protons/../GE-Proton11-18",
+		"/h/.steam/steam/compatibilitytools.d",
+		"/h/.steam/steam/steamapps/common/Proton 9.0",
+		"/usr/share/steam/compatibilitytools.d/proton-cachyos",
+		"/h/.local/share/lutris/runners/proton/GE-Proton11-18",
+	}
+	for dir in yes {
+		testing.expectf(t, proton_removable(p, dir), "%s refused", dir)
+	}
+	for dir in no {
+		testing.expectf(t, !proton_removable(p, dir), "%s allowed", dir)
+	}
+	testing.expect(t, !proton_removable({protons = "/", steam = "/h/.steam/steam"}, "/usr"))
+	free_all(context.temp_allocator)
+}
