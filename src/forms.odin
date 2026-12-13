@@ -119,7 +119,7 @@ GAME_TEXTS := [?]Game_Text {
 Launcher_Tab :: enum {
 	Paths,
 	Protons,
-	New_Games,
+	Defaults,
 	Launcher,
 	About,
 }
@@ -127,9 +127,9 @@ Launcher_Tab :: enum {
 @(rodata)
 LAUNCHER_TAB_LABELS := [Launcher_Tab]string {
 	.Paths    = "Paths",
-	.Protons   = "Protons",
-	.New_Games = "New games",
-	.Launcher  = "Launcher",
+	.Protons  = "Protons",
+	.Defaults = "Defaults",
+	.Launcher = "Launcher",
 	.About    = "About",
 }
 
@@ -137,7 +137,7 @@ LAUNCHER_TAB_LABELS := [Launcher_Tab]string {
 LAUNCHER_TAB_PICTURES := [Launcher_Tab]Picture {
 	.Paths    = .Tab_Paths,
 	.Protons  = .Tab_Protons,
-	.New_Games = .Tab_Graphics,
+	.Defaults = .Tab_Graphics,
 	.Launcher = .Tab_Launcher,
 	.About    = .Tab_About,
 }
@@ -157,7 +157,7 @@ LAUNCHER_PATHS := [?]Launcher_Path {
 	{.Prefixes_Path, "prefixesPath", "Path for prefixes"},
 }
 
-// A switch of Launcher.ini, and its tab. Those of the New_Games tab are
+// A switch of Launcher.ini, and its tab. Those of the Defaults tab are
 // what a new game starts with. An off key is true when the switch is
 // off, so that a Launcher.ini without it reads as on.
 Launcher_Flag :: struct {
@@ -184,10 +184,10 @@ FULLSCREEN_KEY :: "fullscreen"
 
 @(rodata)
 LAUNCHER_FLAGS := [?]Launcher_Flag {
-	{NO_OVERLAY_KEY, "Use Steam Overlay", HINT_OVERLAY, .New_Games, true, {}},
-	{"gamesUmuNoFixes", "Skip umu's game fixes", HINT_NO_FIXES, .New_Games, false, {.Umu}},
-	{"gamesUsesWined3d", "Use WINED3D", HINT_WINED3D, .New_Games, false, {}},
-	{"gamesUsesWayland", "Use native Wayland", HINT_WAYLAND, .New_Games, false, {}},
+	{NO_OVERLAY_KEY, "Use Steam Overlay", HINT_OVERLAY, .Defaults, true, {}},
+	{"gamesUmuNoFixes", "Skip umu's game fixes", HINT_NO_FIXES, .Defaults, false, {.Umu}},
+	{"gamesUsesWined3d", "Use WINED3D", HINT_WINED3D, .Defaults, false, {}},
+	{"gamesUsesWayland", "Use native Wayland", HINT_WAYLAND, .Defaults, false, {}},
 	{FULLSCREEN_KEY, "Fullscreen main window", "Opens this launcher full screen.", .Launcher, false, {}},
 	{"noSteamRequest", "Do not require running Steam", "Plays a game without starting Steam first and waiting for it to sign in.", .Launcher, false, {}},
 	{STEAM_ART_OFF_KEY, "Don't fetch game art from Steam", "New games get no cover or banner downloaded from Steam.", .Launcher, false, {}},
@@ -686,12 +686,12 @@ form_launcher :: proc(w: ^Window) {
 		}
 	case .Protons:
 		form_protons(w)
-	case .New_Games:
+	case .Defaults:
 		heading(w, "What new games start with", 0, 18, 656, 20)
 		row := box_row(w, 88, 46, 480, 0, 1)
 		label_hint(w, row, {row.x + px(w, ROW_TEXT), row.y, row.w - px(w, ROW_TEXT + 190 + 14 + 16), row.h}, "Runtime", runtime_hint(w))
 		runtime_combo(w, {row.x + row.w - px(w, 14 + 190), row.y + (row.h - px(w, 30)) / 2, px(w, 190), px(w, 30)}, FORM_BG)
-		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.New_Games, 88, 116, 480, f.runtime)
+		flags_box(w, LAUNCHER_FLAGS[:], f.launcher_flags[:], Launcher_Tab.Defaults, 88, 116, 480, f.runtime)
 		if f.umu_ask {
 			f.umu_ask = false
 			form_launcher_save(w)
@@ -767,7 +767,7 @@ form_protons_list :: proc(w: ^Window, list: mu.Rect) {
 		}
 		getting := r.name == w.get.tag
 		mu.push_id(ctx, r.name)
-		pressed := proton_row(w, row, r.name, getting ? .Stop : .Download, getting ? FLAT_COLORS : ACCENT_COLORS, true)
+		pressed := proton_row(w, row, r.name, getting ? .Stop : .Download, getting ? FLAT_COLORS : ACCENT_COLORS, true, proton_get_note(w, getting), proton_get_progress(w, getting))
 		mu.pop_id(ctx)
 		if pressed && getting {
 			proton_get_cancel(w)
@@ -788,12 +788,25 @@ form_protons_list :: proc(w: ^Window, list: mu.Rect) {
 	scroll_thumb(w, list, f.list_scroll, room)
 }
 
+// The downloading build's note: its percent, or Unpacking.
+@(private = "file")
+proton_get_note :: proc(w: ^Window, getting: bool) -> string {
+	if !getting {
+		return ""
+	}
+	done, _ := proton_get_progress(w, true).?
+	return done < 0 ? tr("Unpacking...") : fmt.tprintf("%d%%", int(done * 100))
+}
+
 // A row of the Proton list: a small button at its left when it has
 // one, the build's name, and a note at its right.
 @(private = "file")
-proton_row :: proc(w: ^Window, row: mu.Rect, name: string, pic: Picture, colors: [2]mu.Color, button: bool, note := "") -> (pressed: bool) {
+proton_row :: proc(w: ^Window, row: mu.Rect, name: string, pic: Picture, colors: [2]mu.Color, button: bool, note := "", progress: Maybe(f32) = nil) -> (pressed: bool) {
 	if w.form.live && mu.mouse_over(w.ui, row) {
 		fill(w, row, LIST_HOVER, px(w, 8))
+	}
+	if done, on := progress.?; on {
+		progress_fill(w, row, done, faded(ACCENT, 0.35), px(w, 8))
 	}
 	if button {
 		b := mu.Rect{row.x + px(w, 6), row.y + (row.h - px(w, 24)) / 2, px(w, 32), px(w, 24)}

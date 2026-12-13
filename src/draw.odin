@@ -3,6 +3,7 @@ package ofl
 import "core:c"
 import "core:math"
 import "core:strings"
+import "core:time"
 import "core:unicode/utf8"
 import mu "vendor:microui"
 import sdl "vendor:sdl3"
@@ -17,6 +18,8 @@ ROUND_R :: 32 // the corner of the rounded-square texture, in pixels
 ROUND_SIDE :: 2 * ROUND_R + 2 // its side: two corners and a 2-pixel middle
 SHAPE_FIRST :: 1 << 16 // microui's own icons are far below
 SHAPES_MOST :: 8192 // shapes in one frame; more are not drawn
+PROGRESS_SWEEP :: 1500 * time.Millisecond // one pass of the band when the end is not known
+PROGRESS_BAND :: 0.3 // the band's width, of the bar's
 CARD_GROW :: 1.05 // a card's size under the mouse, as in the original
 SHADOW_STEPS :: 6
 
@@ -357,6 +360,30 @@ fill :: proc(w: ^Window, r: mu.Rect, color: mu.Color, radius: i32 = 0, sides := 
 		return
 	}
 	shape_put(w, {nil, radius, sides}, r, color)
+}
+
+// Progress over a button or row r, drawn as its fill in color cut to the
+// part done: done from 0 to 1 fills from the left; below 0 the end is not
+// known (unpacking, installing) and a band sweeps across, which keeps
+// frames coming while it shows.
+progress_fill :: proc(w: ^Window, r: mu.Rect, done: f32, color: mu.Color, radius: i32, sides := Sides.All) {
+	part := r
+	if done >= 0 {
+		part.w = i32(f32(r.w) * min(done, 1))
+	} else {
+		sweep := i64(PROGRESS_SWEEP)
+		at := f32(time.tick_now()._nsec % sweep) / f32(sweep)
+		band := f32(r.w) * PROGRESS_BAND
+		x := r.x + i32((f32(r.w) + band) * at - band)
+		part = {max(x, r.x), r.y, min(x + i32(band), r.x + r.w) - max(x, r.x), r.h}
+		w.moving = true
+	}
+	if part.w <= 0 {
+		return
+	}
+	mu.push_clip_rect(w.ui, part)
+	fill(w, r, color, radius, sides)
+	mu.pop_clip_rect(w.ui)
 }
 
 // A picture stretched into r; color tints it and sets its see-through.

@@ -237,7 +237,7 @@ Pick This system when a game fails inside the container and works
 outside, or needs something the container blocks.
 
 **Installing umu-launcher.** When `umu-run` is not found, the Runtime
-dropdown (on a game's Run tab, or the New games tab) lists "Install
+dropdown (on a game's Run tab, or the Defaults tab) lists "Install
 umu-launcher" in place of umu-launcher. It opens a form that says what
 Install will do on your system, and does it; Done then picks
 umu-launcher as the runtime:
@@ -259,7 +259,7 @@ and needs python3. When an install fails the form says why and what to
 do next; Details opens `umu-install.log` in the same folder, with what
 the package manager said.
 
-The launcher settings, New games tab, hold what a new game starts with.
+The launcher settings, Defaults tab, hold what a new game starts with.
 Games added earlier keep their own settings. The runtime starts as
 Steam Runtime and Use Steam Overlay starts on, as in the original; a
 new game gets the Steam Runtime only when the runtime its Proton needs

@@ -245,6 +245,7 @@ Proton_Get :: struct {
 	failed:     bool, // the last fetch failed
 	tag:        string, // the build downloading; empty for none
 	size:       i64, // its archive's bytes
+	got:        i64, // its bytes downloaded so far, read every PROGRESS_EVERY
 	then:       Maybe(int), // the game to start once it is in
 	then_debug: string, // that start's WINEDEBUG, for a debug run
 	shown:      time.Time, // when its progress was last shown
@@ -304,7 +305,7 @@ proton_get_start :: proc(w: ^Window, tag: string, then: Maybe(int) = nil, debug 
 	if !helper_start(w, {"sh", "-c", PROTON_SCRIPT, "ofl-proton", w.paths.protons, r.name, r.url, "-sS", fmt.tprint(r.size)}, kind = .Proton) {
 		return
 	}
-	w.get.tag, w.get.size = strings.clone(r.name), r.size
+	w.get.tag, w.get.size, w.get.got = strings.clone(r.name), r.size, 0
 	w.get.then, w.get.then_debug = then, strings.clone(debug)
 	toast(w, "Downloading %s...", r.name)
 }
@@ -336,6 +337,18 @@ proton_get_cancel :: proc(w: ^Window) {
 	}
 }
 
+// How far the download is, for its row: below 0 while it unpacks (or
+// when its size is not known); nil when the row is not the one getting.
+proton_get_progress :: proc(w: ^Window, getting: bool) -> Maybe(f32) {
+	if !getting {
+		return nil
+	}
+	if w.get.size <= 0 || w.get.got >= w.get.size {
+		return -1
+	}
+	return f32(w.get.got) / f32(w.get.size)
+}
+
 // Each frame: the download's progress, from the size of its .part file.
 proton_get_watch :: proc(w: ^Window) {
 	if w.get.tag == "" || time.since(w.get.shown) < PROGRESS_EVERY {
@@ -347,6 +360,7 @@ proton_get_watch :: proc(w: ^Window) {
 	if fi, err := os.stat(part, context.temp_allocator); err == nil {
 		got = fi.size
 	}
+	w.get.got = got
 	if w.get.size > 0 && got < w.get.size {
 		toast_quiet(w, "Downloading %s: %d%%", w.get.tag, got * 100 / w.get.size)
 	} else {

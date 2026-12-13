@@ -286,9 +286,12 @@ ui_no_games :: proc(w: ^Window, area: mu.Rect, live: bool) {
 
 // A pill button: a picture beside a label, the picture first or last.
 @(private = "file")
-pill :: proc(w: ^Window, key, label: string, pic: Picture, r: mu.Rect, sides: Sides, colors: [2]mu.Color, live: bool, alpha: f32, pic_last := false) -> bool {
+pill :: proc(w: ^Window, key, label: string, pic: Picture, r: mu.Rect, sides: Sides, colors: [2]mu.Color, live: bool, alpha: f32, pic_last := false, progress: Maybe(f32) = nil) -> bool {
 	hover, pressed := press(w, key, r, live)
 	fill(w, r, faded(colors[hover ? 1 : 0], alpha), r.h / 2, sides)
+	if done, on := progress.?; on {
+		progress_fill(w, r, done, faded(ACCENT, alpha), r.h / 2, sides)
+	}
 	icon, gap := px(w, 20), px(w, 4)
 	shown := tr(label)
 	wide := icon + gap + text_wide(w, .Bold_Small, shown)
@@ -322,7 +325,7 @@ ui_bottom :: proc(w: ^Window, live: bool) {
 	if label := update_label(w); label != "" {
 		wide := px(w, 200)
 		r := mu.Rect{(w.size.x - wide) / 2, y, wide, px(w, 48)}
-		if pill(w, "update", label, .Download, r, .All, {PILL, PILL_HOVER}, live && w.update.state != .Getting, alpha) {
+		if pill(w, "update", label, .Download, r, .All, {PILL, PILL_HOVER}, live && w.update.state != .Getting, alpha, progress = update_progress(w)) {
 			update_pressed(w)
 		}
 	}

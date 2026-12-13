@@ -232,7 +232,7 @@ TR_TEXTS := [?][2]string {
 	{"Open log", "Günlüğü aç"},
 	{"Send", "Gönder"},
 	// What the switches do
-	{"New games", "Yeni oyun"},
+	{"Defaults", "Varsayılanlar"},
 	{"What new games start with", "Yeni oyunların başlangıç ayarları"},
 	{"OpenGL in place of DXVK, and slower. For old games, or a GPU without Vulkan.", "DXVK yerine OpenGL, daha yavaş. Eski oyunlar veya Vulkan'sız ekran kartları için."},
 	{"Draws on Wayland without XWayland. New, so some games misbehave.", "XWayland olmadan doğrudan Wayland'de çizer. Yeni, bazı oyunlar sorun çıkarabilir."},
@@ -296,4 +296,5 @@ TR_TEXTS := [?][2]string {
 	{"%s cannot be written; the update was not installed.", "%s yazılamıyor; güncelleme kurulmadı."},
 	{"The download did not match the release; the update was not installed.", "İndirilen dosya sürümle eşleşmiyor; güncelleme kurulmadı."},
 	{"Close the game first.", "Önce oyunu kapatın."},
+	{"Unpacking...", "Açılıyor..."},
 }

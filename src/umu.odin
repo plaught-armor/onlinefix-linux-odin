@@ -339,7 +339,12 @@ form_umu :: proc(w: ^Window) {
 	if u.way != .Own && form_button(w, "own", fat(w, install_x - 8 - 160, high - 52, 160, 32), tr("Install for me only"), .Regular, FLAT_COLORS, !busy) {
 		umu_install(w, .Own)
 	}
-	if form_button(w, "install", fat(w, install_x, high - 52, 136, 32), tr(busy ? "Installing..." : "Install"), .Bold, ACCENT_COLORS, !busy) {
+	install := fat(w, install_x, high - 52, 136, 32)
+	if busy {
+		fill(w, install, faded(ACCENT, 0.4), px(w, 8))
+		progress_fill(w, install, -1, ACCENT, px(w, 8)) // its end is not known
+		write(w, .Bold, tr("Installing..."), install, WHITE, .Center)
+	} else if form_button(w, "install", install, tr("Install"), .Bold, ACCENT_COLORS) {
 		umu_install(w, u.way)
 	}
 }
@@ -353,7 +358,7 @@ umu_form_close :: proc(w: ^Window) {
 	switch {
 	case u.from == .Launcher:
 		form_open_launcher(w)
-		f.launcher_tab = .New_Games
+		f.launcher_tab = .Defaults
 		if on {
 			f.runtime = .Umu
 		}

@@ -304,6 +304,18 @@ update_label :: proc(w: ^Window) -> string {
 	return ""
 }
 
+// How far the download is, for the pill; nil when none is under way.
+update_progress :: proc(w: ^Window) -> Maybe(f32) {
+	u := &w.update
+	if u.state != .Getting {
+		return nil
+	}
+	if u.offer.size <= 0 || u.got >= u.offer.size {
+		return -1 // checked and put in place
+	}
+	return f32(u.got) / f32(u.offer.size)
+}
+
 // The update pill was pressed.
 update_pressed :: proc(w: ^Window) {
 	#partial switch w.update.state {

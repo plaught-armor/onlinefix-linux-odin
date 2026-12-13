@@ -230,7 +230,7 @@ RU_TEXTS := [?][2]string {
 	{"Open log", "Открыть журнал"},
 	{"Send", "Отправить"},
 	// What the switches do
-	{"New games", "Новые игры"},
+	{"Defaults", "По умолчанию"},
 	{"What new games start with", "С чем начинают новые игры"},
 	{"OpenGL in place of DXVK, and slower. For old games, or a GPU without Vulkan.", "OpenGL вместо DXVK, медленнее. Для старых игр или видеокарты без Vulkan."},
 	{"Draws on Wayland without XWayland. New, so some games misbehave.", "Рисует прямо в Wayland, без XWayland. Новинка: некоторые игры ведут себя плохо."},
@@ -294,4 +294,5 @@ RU_TEXTS := [?][2]string {
 	{"%s cannot be written; the update was not installed.", "Нельзя записать в %s; обновление не установлено."},
 	{"The download did not match the release; the update was not installed.", "Загруженный файл не совпадает с релизом; обновление не установлено."},
 	{"Close the game first.", "Сначала закройте игру."},
+	{"Unpacking...", "Распаковка..."},
 }
