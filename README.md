@@ -3,11 +3,12 @@
 A fast, native Linux game launcher for Windows games that use
 online-fix.me multiplayer fixes, run through Wine, Proton, GE-Proton or
 umu-launcher. **[Download the AppImage](https://github.com/plaught-armor/onlinefix-linux-odin/releases/latest)**:
-one 2.3 MB file, no Java, no install step, any x86_64 distro with
+one 1.4 MB file, no Java, no install step, any x86_64 distro with
 glibc 2.31 or newer.
 
-- **Native and lightweight:** written in Odin with SDL3. Starts at once
-  and runs on Wayland and X11.
+- **Native and lightweight:** written in Odin with SDL3. Starts at once,
+  runs on Wayland and X11, and draws without the GPU: the AppImage idles
+  in under 20 MB of memory.
 - **Drag and drop:** drop a game folder, an executable or an archive on
   the window to add it. Banners, icons and Steam app IDs are found for you.
 - **Proton made simple:** picks the newest GE-Proton it finds, downloads
@@ -374,7 +375,14 @@ About `package.sh`:
 
 - It builds SDL3 from source once and links it into ofl statically,
   against glibc 2.31 with `zig cc`. It refuses a result that needs a newer glibc.
-- It needs zig, cmake, ninja and curl, plus the headers SDL's backends
+- It patches that SDL with `packaging/sdl-wayland-framebuffer.patch`,
+  which gives SDL's Wayland backend a shared-memory window framebuffer.
+  The launcher draws with SDL's software renderer into that framebuffer,
+  so OpenGL and the GPU driver (about 50 MB of it) never load. A plain
+  `./build.sh` links the system's SDL, which has no such framebuffer on
+  Wayland: there the launcher falls back to SDL's OpenGL renderer. On X11
+  every build draws in software.
+- It needs zig, cmake, ninja, curl and patch, plus the headers SDL's backends
   build against (wayland, libX11, libxkbcommon, pipewire, ...).
 - It downloads SDL and appimagetool into `build/`.
 - It puts a lean AppImage runtime in front of the launcher, built once by

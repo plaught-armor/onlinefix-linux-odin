@@ -8,8 +8,8 @@
 # video backends (Wayland, X11, ...) are loaded from
 # the user's system at run time, as SDL always does.
 #
-# Needs: odin, zig, cmake, ninja, curl, and the development headers SDL's
-# backends are built against (wayland, libX11, libxkbcommon, ...).
+# Needs: odin, zig, cmake, ninja, curl, patch, and the development headers
+# SDL's backends are built against (wayland, libX11, libxkbcommon, ...).
 # appimagetool is taken from PATH or build/tools, and downloaded there
 # when neither has it. The AppImage runtime is a lean one built once by
 # packaging/runtime.sh into build/runtime; see there for what it needs.
@@ -21,7 +21,7 @@ GLIBC=2.31
 TOOL_URL=https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
 SDL_URL=https://github.com/libsdl-org/SDL/releases/download/release-$SDL_VERSION/SDL3-$SDL_VERSION.tar.gz
 
-for need in odin zig cmake ninja curl objdump; do
+for need in odin zig cmake ninja curl objdump patch; do
 	command -v "$need" >/dev/null || {
 		echo "package.sh: $need not found" >&2
 		exit 1
@@ -63,15 +63,20 @@ sdl_src=build/sdl3/SDL3-$SDL_VERSION
 # The launcher only draws a window: audio, input devices, the GPU API and
 # the rest are left out of the bundled SDL to keep the AppImage small.
 # SDL is linked into ofl statically, its dynamic API turned off, so the
-# linker drops what the launcher never calls.
-sdl_out=build/sdl3/b-$SDL_VERSION-static
+# linker drops what the launcher never calls. Its Wayland backend gets a
+# shared-memory window framebuffer, so the launcher draws without OpenGL
+# there too; the build is kept per version of that patch.
+sdl_patch=packaging/sdl-wayland-framebuffer.patch
+sdl_out=build/sdl3/b-$SDL_VERSION-$(sha256sum "$sdl_patch" | cut -c1-12)
 if ! [ -f "$sdl_out/libSDL3.a" ]; then
-	if ! [ -d "$sdl_src" ]; then
+	if ! [ -f "$sdl_src.tar.gz" ]; then
 		echo "downloading SDL $SDL_VERSION from $SDL_URL"
 		curl -fL -o "$sdl_src.tar.gz.part" "$SDL_URL"
 		mv "$sdl_src.tar.gz.part" "$sdl_src.tar.gz"
-		tar xzf "$sdl_src.tar.gz" -C build/sdl3
 	fi
+	rm -rf "$sdl_src" "$sdl_out"
+	tar xzf "$sdl_src.tar.gz" -C build/sdl3
+	patch -d "$sdl_src" -p1 < "$sdl_patch"
 	# SDL only lets its dynamic API be turned off by editing its header.
 	sed -i 's/^#define SDL_DYNAMIC_API 1$/#define SDL_DYNAMIC_API 0/' "$sdl_src/src/dynapi/SDL_dynapi.h"
 	grep -q '^#define SDL_DYNAMIC_API 0$' "$sdl_src/src/dynapi/SDL_dynapi.h"

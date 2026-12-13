@@ -125,8 +125,23 @@ window_begin :: proc(w: ^Window) {
 	if !sdl.Init({.VIDEO}) {
 		sdl_fail("SDL does not start")
 	}
-	if !sdl.CreateWindowAndRenderer("OnlineFix Linux Launcher", WINDOW_WIDE, WINDOW_HIGH, {.RESIZABLE, .HIDDEN}, &w.window, &w.renderer) {
+	// SDL's software renderer, drawing straight into the window's
+	// framebuffer: the launcher's few rectangles and letters need no GPU,
+	// and leaving OpenGL out keeps the GPU driver (tens of MB) out of
+	// memory. On Wayland that needs the framebuffer the AppImage's SDL is
+	// patched with (packaging/sdl-wayland-framebuffer.patch); an SDL
+	// without it, or a failing framebuffer, gets SDL's default renderer.
+	sdl.SetHint(sdl.HINT_FRAMEBUFFER_ACCELERATION, "0")
+	w.window = sdl.CreateWindow("OnlineFix Linux Launcher", WINDOW_WIDE, WINDOW_HIGH, {.RESIZABLE, .HIDDEN})
+	if w.window == nil {
 		sdl_fail("no window")
+	}
+	w.renderer = sdl.CreateRenderer(w.window, sdl.SOFTWARE_RENDERER)
+	if w.renderer == nil {
+		w.renderer = sdl.CreateRenderer(w.window, nil)
+	}
+	if w.renderer == nil {
+		sdl_fail("no renderer")
 	}
 	w.scale = max(sdl.GetWindowDisplayScale(w.window), 1)
 	if w.scale > 1 {
