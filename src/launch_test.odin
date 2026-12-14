@@ -85,7 +85,7 @@ plan_with_runtime_and_overlay :: proc(t: ^testing.T) {
 	testing.expect_value(t, p.dir, "/g/DK2")
 	want := []string {
 		"WINEDLLOVERRIDES=" + DX_OVERRIDES + "onlinefix=n;steam_api=n;steam_api64=n;onlinefix64=n",
-		"WINEDEBUG=-all,err+module",
+		"WINEDEBUG=fixme-all",
 		"STEAM_COMPAT_DATA_PATH=/p/DK2",
 		"STEAM_COMPAT_CLIENT_INSTALL_PATH=/h/.steam/steam",
 		"LD_PRELOAD=:/h/.steam/steam/ubuntu12_32/gameoverlayrenderer.so:/h/.steam/steam/ubuntu12_64/gameoverlayrenderer.so",
@@ -107,7 +107,7 @@ plan_with_umu :: proc(t: ^testing.T) {
 	testing.expect(t, slice.equal(p.argv[:], []string{"/usr/bin/umu-run", "/g/DK2/DoorKickers2.exe"}))
 	want := []string {
 		"WINEDLLOVERRIDES=" + DX_OVERRIDES + "onlinefix=n;steam_api=n;steam_api64=n;onlinefix64=n",
-		"WINEDEBUG=-all,err+module",
+		"WINEDEBUG=fixme-all",
 		"STEAM_COMPAT_DATA_PATH=/p/DK2",
 		"STEAM_COMPAT_CLIENT_INSTALL_PATH=/h/.steam/steam",
 		"SteamGameId=1239080",
@@ -146,7 +146,7 @@ plan_args_env_wined3d :: proc(t: ^testing.T) {
 	testing.expect(t, slice.equal(p.argv[:], []string{"gamemoderun", "/pr/X/proton", "run", "/g/Other/other.exe", "-windowed", "-nosplash"}))
 	want := []string {
 		"WINEDLLOVERRIDES=",
-		"WINEDEBUG=-all,err+module",
+		"WINEDEBUG=fixme-all",
 		"STEAM_COMPAT_DATA_PATH=/g/Other/OFME Prefix",
 		"STEAM_COMPAT_CLIENT_INSTALL_PATH=/h/.steam/steam",
 		"PROTON_USE_WINED3D=1",

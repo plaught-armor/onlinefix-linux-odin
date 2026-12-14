@@ -331,10 +331,11 @@ ui_bottom :: proc(w: ^Window, live: bool) {
 	}
 }
 
-// True while the game's Wine processes are ending after it closed, or
-// while Steam is starting for it: the original shows Wait then.
+// True while Close is ending the game's Wine processes, or while Steam is
+// starting for it: the original shows Wait then. The game's first
+// process ending is not enough: the game can go on in Wine after it.
 game_waiting :: proc(w: ^Window, s: int) -> bool {
-	if r, on := w.running.?; on && r.section == s && (r.ended || w.stopping != nil) {
+	if r, on := w.running.?; on && r.section == s && w.stopping != nil {
 		return true
 	}
 	st, waiting := w.steam.?
@@ -654,13 +655,16 @@ window_watch :: proc(w: ^Window) {
 	if !on {
 		return
 	}
+	// The process started can end while the game goes on in Wine: a
+	// launcher stub, or a game that starts itself again (Door Kickers 2
+	// does). So the game has ended once its Wine processes have.
 	if !r.ended && game_ended(r) {
-		window_count(w, r)
 		r.ended = true
 		game_settle_start(r)
-		window_exit_told(w, r)
 	}
 	if r.ended && game_settled(r) {
+		window_count(w, r)
+		window_exit_told(w, r)
 		if r.debug {
 			toast(w, "The debug log is %s.", r.log)
 			open_path(w, r.log)

@@ -26,6 +26,10 @@ REPORT_REPO :: "plaught-armor/onlinefix-linux-odin" // the port's, never the ori
 LOG_MOST :: 256 * 1024 // past this the launcher's log is moved to ofl.log.1
 LOG_TAIL :: 64 * 1024 // the end of a log read for a report or a crash
 GAME_LINES :: 40 // a game's log lines in a report
+LOG_HEAD_MOST :: 8 * 1024 // the start of a game's log read for its head
+// The loader's line for a process the Steam overlay's library of the
+// other width is preloaded in; harmless, and there for most processes.
+OVERLAY_NOISE :: "cannot be preloaded (wrong ELF class"
 LAUNCHER_LINES :: 20 // the launcher's log lines in a report
 MATCHES_MOST :: 4 // reports already filed that are offered
 SEARCH_WORDS_MOST :: 6 // words of the title searched for
@@ -103,6 +107,54 @@ file_tail :: proc(path: string, most: i64, allocator := context.allocator) -> []
 		return nil
 	}
 	return buf[:got]
+}
+
+// The lines game_start heads a game's log with, from its first
+// LOG_HEAD_MOST bytes; "" when there are none.
+log_head :: proc(path: string, allocator := context.allocator) -> string {
+	f, err := os.open(path)
+	if err != nil {
+		return ""
+	}
+	defer os.close(f)
+	buf: [LOG_HEAD_MOST]u8
+	got, _ := os.read(f, buf[:])
+	text := string(buf[:got])
+	b := strings.builder_make(allocator)
+	for line in strings.split_lines_iterator(&text) {
+		if !strings.has_prefix(line, LOG_HEAD_MARK) {
+			break
+		}
+		fmt.sbprintln(&b, line)
+	}
+	return strings.trim_right(strings.to_string(b), "\n")
+}
+
+// text without the lines a report has no use for: the log's head, told
+// apart, and the loader's word on each process of the other width that
+// the Steam overlay's two libraries are preloaded in.
+log_quiet :: proc(text: string, allocator := context.allocator) -> string {
+	b := strings.builder_make(allocator)
+	t := text
+	for line in strings.split_lines_iterator(&t) {
+		if strings.has_prefix(line, LOG_HEAD_MARK) || strings.contains(line, OVERLAY_NOISE) {
+			continue
+		}
+		fmt.sbprintln(&b, line)
+	}
+	return strings.to_string(b)
+}
+
+// The game's log a report shows: the debug run's when it is the newer.
+report_game_log :: proc(w: ^Window, s: int) -> string {
+	plain := game_log_path(w, s, false)
+	debug := game_log_path(w, s, true)
+	pt, perr := os.modification_time_by_path(plain)
+	dt, derr := os.modification_time_by_path(debug)
+	if derr == nil && (perr != nil || time.diff(pt, dt) > 0) {
+		return debug
+	}
+	return plain
 }
 
 // The last n lines of text.
@@ -472,9 +524,14 @@ report_body :: proc(w: ^Window, s: int) -> string {
 		}
 	}
 	if s >= 0 {
-		tail := file_tail(game_log_path(w, s, false), LOG_TAIL, context.temp_allocator)
+		path := report_game_log(w, s)
+		if head := log_head(path, context.temp_allocator); head != "" {
+			fmt.sbprintfln(&b, "\n### How it was started\n\n```\n%s\n```", head)
+		}
+		tail := file_tail(path, LOG_TAIL, context.temp_allocator)
 		if len(tail) > 0 {
-			fmt.sbprintfln(&b, "\n### Game log, its last %d lines\n\n```\n%s\n```", GAME_LINES, last_lines(string(tail), GAME_LINES))
+			quiet := log_quiet(string(tail), context.temp_allocator)
+			fmt.sbprintfln(&b, "\n### Game log, its last %d lines\n\n```\n%s\n```", GAME_LINES, last_lines(quiet, GAME_LINES))
 		}
 	}
 	tail := file_tail(log_path, LOG_TAIL, context.temp_allocator)

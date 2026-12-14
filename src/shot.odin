@@ -52,9 +52,10 @@ shot_begin :: proc(w: ^Window) {
 		return
 	}
 	if show == "crash" || show == "crash_report" {
-		// The first game closed at once for want of a DLL, as its log says.
+		// The first game closed at once for want of a DLL, as its log says,
+		// under the head game_start gives a log and an overlay line.
 		log := game_log_path(w, 0, false)
-		_ = os.write_entire_file(log, transmute([]u8)string("0024:err:module:import_dll Library MSVCP140.dll (which is needed by L\"C:\\\\game.exe\") not found\n"))
+		_ = os.write_entire_file(log, transmute([]u8)string("ofl: run proton run game.exe\nofl: env WINEDEBUG=fixme-all\nERROR: ld.so: object 'gameoverlayrenderer.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored.\n0024:err:module:import_dll Library MSVCP140.dll (which is needed by L\"C:\\\\game.exe\") not found\n"))
 		r := Running{section = 0, started = time.now(), log = log, exit_code = 1}
 		crash_told(w, &r, 2 * time.Second)
 		if show == "crash_report" {

@@ -73,6 +73,23 @@ issues_parsed :: proc(t: ^testing.T) {
 }
 
 @(test)
+game_log_head_and_quiet :: proc(t: ^testing.T) {
+	noise := "ERROR: ld.so: object '~/.steam/steam/ubuntu12_32/gameoverlayrenderer.so' from LD_PRELOAD cannot be preloaded (wrong ELF class: ELFCLASS32): ignored."
+	text := strings.concatenate({"ofl: run proton run game.exe\nofl: env WINEDEBUG=fixme-all\n", noise, "\nntsync: up and running.\n", noise, "\nerr:seh:fault\n"}, context.temp_allocator)
+	testing.expect_value(t, log_quiet(text, context.temp_allocator), "ntsync: up and running.\nerr:seh:fault\n")
+	dir :: "build/test_head"
+	os.remove_all(dir)
+	defer os.remove_all(dir)
+	testing.expect(t, os.make_directory_all(dir) == nil)
+	path :: dir + "/game.log"
+	testing.expect(t, os.write_entire_file(path, transmute([]u8)text) == nil)
+	testing.expect_value(t, log_head(path, context.temp_allocator), "ofl: run proton run game.exe\nofl: env WINEDEBUG=fixme-all")
+	testing.expect(t, os.write_entire_file(path, transmute([]u8)string("no head\nofl: later\n")) == nil)
+	testing.expect_value(t, log_head(path, context.temp_allocator), "")
+	testing.expect_value(t, log_head(dir + "/none.log", context.temp_allocator), "")
+}
+
+@(test)
 log_lines_and_rotation :: proc(t: ^testing.T) {
 	testing.expect_value(t, last_lines("a\nb\nc\n", 2), "b\nc")
 	testing.expect_value(t, last_lines("a\nb", 5), "a\nb")

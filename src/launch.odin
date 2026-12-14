@@ -10,9 +10,10 @@ import "core:strings"
 
 // The DLLs DXVK and VKD3D replace; left out when the game uses WineD3D.
 DX_OVERRIDES :: "d3d11=n;d3d10=n;d3d10core=n;dxgi=n;openvr_api_dxvk=n;d3d12=n;d3d12core=n;d3d9=n;d3d8=n;"
-// A plain run's WINEDEBUG: Wine quiet but for the DLLs a game cannot
-// load, which its log then shows (see problems.odin).
-PLAIN_WINEDEBUG :: "-all,err+module"
+// A plain run's WINEDEBUG: Wine's errors, which show the DLLs a game
+// cannot load (see problems.odin) and the faults it stops on, without
+// its many fixme lines.
+PLAIN_WINEDEBUG :: "fixme-all"
 
 // The separators of the `environment` key: pairs by four backslashes,
 // name and value by four equals signs (envViewer::parseEnvironmentArray).

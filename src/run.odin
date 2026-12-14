@@ -13,6 +13,7 @@ STEAM_WAIT_MOST :: 7 * time.Minute // the original launcher waits as long
 STEAM_POLL :: 500 * time.Millisecond // how often the sign-in is looked for
 PROC_ENTRIES_MOST :: 65536
 QUICK_EXIT :: 15 * time.Second // a game closing sooner likely failed to start
+LOG_HEAD_MARK :: "ofl:" // starts the lines game_start heads a game's log with
 STOP_WAIT_MOST :: 10 * time.Second // wineserver -k is given as long
 FLATPAK_STEAM :: "com.valvesoftware.Steam"
 
@@ -150,6 +151,9 @@ game_start :: proc(games: ^Ini, section: int, paths: Paths, installed: []string,
 			return r, .No_Log
 		}
 		out = f
+		// How the game was started heads its log, so a report shows it.
+		header := fmt.tprintf("%s run %s\n%s env %s\n", LOG_HEAD_MARK, strings.join(plan.argv[:], " ", context.temp_allocator), LOG_HEAD_MARK, strings.join(plan.env[:], " ", context.temp_allocator))
+		_, _ = os.write_string(f, header)
 	}
 	p, err := os.process_start({working_dir = plan.dir, command = plan.argv[:], env = env, stdout = out, stderr = log != "" ? out : os.stderr})
 	if log != "" {
